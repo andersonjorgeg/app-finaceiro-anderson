@@ -88,10 +88,10 @@ function render() {
   $('leg-cat').textContent = [catsAnt && '▲▼ vs mês anterior', medias.size && 'tracejado = média dos últimos meses', 'toque para abrir'].filter(Boolean).join(' · ');
 
   const comp = D.comparacaoMensal(st.vis);
-  const maxM = Math.max(...comp.flatMap((x) => [x.entradas, x.gastos]), 1);
+  const maxM = Math.max(...comp.flatMap((x) => [x.entradas, x.saidas]), 1);
   $('meses').innerHTML = comp.map((x) => `<li><div class="lin"><span>${nomeMes(x.mes)}</span></div>
     <div class="lin pequeno"><span>${R(x.entradas)}</span></div>${barra(x.entradas, maxM, 'c1')}
-    <div class="lin pequeno"><span>${R(x.gastos)}</span></div>${barra(x.gastos, maxM, 'c2')}</li>`).join('');
+    <div class="lin pequeno"><span>${R(x.saidas)}</span></div>${barra(x.saidas, maxM, 'c2')}</li>`).join('');
 
   $('maiores').innerHTML = D.maioresGastos(st.vis, st.mes).map(linha).join('');
 
@@ -140,7 +140,7 @@ function renderGraficos() {
   };
   const lin = (...cols) => s.meses.map((m, i) => [rotMes(m), ...cols.map((c) => R(c[i]))]);
   box.innerHTML =
-    cartao('Entradas e gastos', [{ nome: 'Entradas', classe: 's1', valores: s.entradas }, { nome: 'Gastos (sem fatura)', classe: 's2', valores: s.gastos }],
+    cartao('Entradas e gastos', [{ nome: 'Entradas', classe: 's1', valores: s.entradas }, { nome: 'Gastos (com fatura)', classe: 's2', valores: s.gastos }],
       { descricao: 'Entradas e gastos por mês', extra: tabela(['Mês', 'Entradas', 'Gastos'], lin(s.entradas, s.gastos)) }) +
     cartao('Saldo do mês', [{ nome: 'Saldo', classe: 's1', classeNeg: 'negativo', valores: s.saldo }],
       { legenda: [{ nome: 'Sobrou', classe: 's1' }, { nome: 'Faltou', classe: 'negativo' }], descricao: 'Saldo (entradas menos saídas) por mês', extra: tabela(['Mês', 'Saldo'], lin(s.saldo)) }) +
