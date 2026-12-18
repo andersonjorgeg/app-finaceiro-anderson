@@ -76,3 +76,15 @@ test('compra de dezembro em extrato de janeiro cai no ano anterior', () => {
 test('texto sem extrato retorna avisos, sem quebrar', () => {
   assert.ok(parseExtrato('lixo').avisos.length > 0);
 });
+
+test('fatura, juros, IOF e salário não têm favorecido (linha 2 é só detalhe)', () => {
+  for (const tp of ['PAGAMENTO CARTAO CREDITO', 'JUROS SALDO UTILIZ', 'IOF', 'LIQUIDO DE VENCIMENTO']) {
+    assert.ok(achar((t) => t.tipo === tp).every((t) => t.favorecido === ''));
+  }
+});
+
+test('sem mês/ano no título, nada é importado (evita datas lixo)', () => {
+  const x = parseExtrato(texto.replace(/janeiro\/2026/g, ''));
+  assert.equal(x.transacoes.length, 0);
+  assert.ok(x.avisos.some((a) => a.includes('Mês/ano')));
+});

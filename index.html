@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Meu caixa</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topo">
+  <h1>meu caixa</h1>
+  <select id="mes" aria-label="Mês" hidden></select>
+  <label class="botao" for="arquivo">Importar</label>
+  <input id="arquivo" type="file" accept=".md,.txt,text/plain" multiple hidden>
+</header>
+<main>
+  <div id="avisos"></div>
+  <section id="vazio" class="card vazio" hidden>
+    <h2>Nenhum extrato ainda</h2>
+    <p>Importe o extrato do Santander (.md ou .txt). Tudo fica só neste aparelho: nada é enviado para a internet.</p>
+  </section>
+  <div id="painel" hidden>
+    <section class="card hero">
+      <p class="rotulo">Saldo do mês</p>
+      <p id="saldo" class="grande"></p>
+      <div class="duo">
+        <div><p class="rotulo">Entradas</p><p id="entradas" class="num"></p></div>
+        <div><p class="rotulo">Saídas</p><p id="saidas" class="num"></p><p id="nota-fatura" class="nota"></p></div>
+      </div>
+    </section>
+    <section class="card juros" id="juros"></section>
+    <section class="card">
+      <h2>Gastos por categoria</h2>
+      <ul id="categorias" class="barras"></ul>
+      <p id="fatura-fora" class="nota"></p>
+    </section>
+    <section class="card">
+      <h2>Entradas e gastos por mês</h2>
+      <p class="legenda"><span class="chave c1"></span>Entradas <span class="chave c2"></span>Gastos (sem fatura)</p>
+      <ul id="meses" class="barras"></ul>
+    </section>
+    <section class="card">
+      <h2>Maiores gastos</h2>
+      <ol id="maiores" class="lista"></ol>
+    </section>
+    <section class="card">
+      <h2>Transações</h2>
+      <div class="filtros">
+        <input id="busca" type="search" placeholder="Buscar" aria-label="Buscar">
+        <select id="filtro" aria-label="Filtrar"></select>
+      </div>
+      <ul id="lista" class="lista"></ul>
+    </section>
+  </div>
+</main>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

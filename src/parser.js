@@ -4,6 +4,7 @@ const MESES = { janeiro: 1, fevereiro: 2, marco: 3, 'março': 3, abril: 4, maio:
 const TIPOS = ['PIX ENVIADO', 'PIX RECEBIDO', 'DEBITO VISA ELECTRON BRASIL', 'PAGAMENTO DE BOLETO',
   'DEBITO AUTOM', 'PAGAMENTO CARTAO CREDITO', 'LIQUIDO DE VENCIMENTO', 'JUROS SALDO UTILIZ', 'IOF'];
 
+const SEM_FAVORECIDO = ['PAGAMENTO CARTAO CREDITO', 'JUROS SALDO UTILIZ', 'IOF', 'LIQUIDO DE VENCIMENTO'];
 const M = '(\\d{1,3}(?:\\.\\d{3})*,\\d{2})(-)?';
 const RE_TX = new RegExp(`^(?:(\\d{2}/\\d{2})\\s+)?(\\S.*?)\\s+(-|\\d+)\\s+${M}(?:\\s+${M})?$`);
 const RE_SALDO = new RegExp(`^SALDO EM (\\d{2}/\\d{2})\\s+${M}$`);
@@ -49,6 +50,7 @@ export function parseExtrato(texto) {
   }
   if (saldoInicial === null || saldoFinal === null) avisos.push('Saldo inicial/final não encontrado.');
   if (!brutas.length) avisos.push('Nenhuma transação encontrada.');
+  if (!mes) return { mes, saldoInicial, saldoFinal, transacoes: [], avisos }; // sem mês não há como datar
 
   const vistos = new Map();
   const transacoes = brutas.map((b) => {
@@ -57,6 +59,7 @@ export function parseExtrato(texto) {
     const resto = b.desc.slice(tipo.length).trim();
     let favorecido = b.detalhe[0] || '', dataCompra;
     if (tipo.startsWith('PIX')) favorecido = resto || favorecido;
+    if (SEM_FAVORECIDO.includes(tipo)) favorecido = ''; // a linha 2 é só detalhe (período, CNPJ, cartão)
     const c = tipo.startsWith('DEBITO VISA') && favorecido.match(/^(\d{2}\/\d{2})\s+(.*)$/);
     if (c) { dataCompra = iso(c[1], ref); favorecido = c[2]; }
     const t = { data: iso(b.dia, ref), tipo, descricao: b.desc, favorecido, doc: b.doc, valor: b.valor };
