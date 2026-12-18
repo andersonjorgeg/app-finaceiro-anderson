@@ -65,16 +65,15 @@ function render() {
   const rAnt = ant ? D.resumo(st.vis, ant) : null;
   $('grade').innerHTML = [
     ['Entradas', r.entradas, rAnt?.entradas, true, ''],
-    ['Gastos', r.gastos, rAnt?.gastos, false, 'sem a fatura do cartão'],
+    ['Gastos', r.saidas, rAnt?.saidas, false, r.fatura ? `inclui ${R(r.fatura)} de fatura do cartão` : 'total que saiu da conta'],
     ['Juros + IOF', r.jurosIof, rAnt?.jurosIof, false, r.jurosIof ? 'uso do limite da conta' : 'nada pago neste mês'],
-    ['Fatura paga', r.fatura, rAnt?.fatura, false, 'aparece como Cartão de crédito'],
-  ].map(([nome, v, antes, bom, nota]) => `<div class="mini${nome === 'Juros + IOF' && v ? ' alerta' : ''}"><p class="rotulo">${nome}</p><p class="num">${R(v)}</p>${pilula(v, antes, bom)}<p class="nota">${nota}</p></div>`).join('');
+  ].map(([nome, v, antes, bom, nota]) => `<div class="mini${nome === 'Juros + IOF' ? ` largo${v ? ' alerta' : ''}` : ''}"><p class="rotulo">${nome}</p><p class="num">${R(v)}</p>${pilula(v, antes, bom)}<p class="nota">${nota}</p></div>`).join('');
 
   const cats = D.gastosPorCategoria(st.vis, st.mes, catDe, true);
   const catsAnt = ant ? new Map(D.gastosPorCategoria(st.vis, ant, catDe, true).map((c) => [c.categoria, c.total])) : null;
   const medias = D.mediaPorCategoria(st.vis, st.mes, catDe, st.parc, true);
   const topo = cats.find((c) => c.categoria !== SEM && c.categoria !== D.CARTAO);
-  $('frase').textContent = D.fraseResumo(r.gastos, rAnt?.gastos ?? null, topo, R);
+  $('frase').textContent = D.fraseResumo(r.saidas, rAnt?.saidas ?? null, topo, R);
   const maxC = Math.max(...cats.map((c) => c.total), ...medias.values(), 0);
   const totalC = cats.reduce((a, c) => a + c.total, 0);
   const gastos = D.doMes(st.vis, st.mes).filter((t) => t.valor < 0).sort((a, b) => a.valor - b.valor);
