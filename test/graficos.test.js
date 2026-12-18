@@ -60,13 +60,12 @@ test('serieMensal: com mais de 6 categorias, o resto vira "Outras"', () => {
   assert.equal(s.categorias.filter((c) => /^s\d$/.test(c.classe)).length, 6);
 });
 
-test('graficoLinha: uma linha por mês, parte negativa em cor própria, sem NaN', async () => {
+test('graficoLinha: trechos separados por buraco, parte negativa em cor própria, sem NaN', async () => {
   const { graficoLinha } = await import('../src/graficos.js');
-  const { saldoNoMes } = await import('../src/dash.js');
-  const tx = (mes, data, valor) => ({ id: data + valor, mes, data, tipo: 'PIX ENVIADO', descricao: 'PIX', favorecido: 'X', doc: '1', valor });
-  const L = saldoNoMes([tx('2026-02', '2026-01-30', 1000), tx('2026-02', '2026-02-02', -1500), tx('2026-03', '2026-02-27', 500)]);
-  const svg = graficoLinha({ ...L, sel: 0, rotulos: ['fev/26', 'mar/26'] });
-  assert.equal((svg.match(/<polyline class="ln s1"/g) || []).length, 2);
+  const valores = [100, 500, -300, -800, null, null, 200, 300];
+  const svg = graficoLinha({ t0: '2026-01-01', valores, faixas: [{ de: 0, ate: 3, rotulo: 'jan/26', sel: true }, { de: 4, ate: 7, rotulo: 'fev/26' }] });
+  assert.equal((svg.match(/<polyline class="ln s1"/g) || []).length, 2, 'um trecho antes e outro depois do buraco');
   assert.equal((svg.match(/<polyline class="ln negativo"/g) || []).length, 2);
+  assert.match(svg, /menor −8/);
   semNaN(svg);
 });

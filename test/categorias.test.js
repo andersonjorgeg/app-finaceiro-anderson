@@ -107,3 +107,10 @@ test('memorizados antigos passam pela regra nova e regras padrão novas entram s
   const apagou = mesclarPadrao([['MEU', 'Meu']], REGRAS_PADRAO.map(([k]) => k));
   assert.ok(!apagou.regras.some(([k]) => k === 'MERCADO'), 'regra padrão já vista e apagada não volta');
 });
+
+test('backup guarda e valida os saldos dos extratos (fictício)', () => {
+  const ok = JSON.parse(exportar([], [], {}, undefined, { '2026-01': { ini: 100, fim: 200 } }));
+  assert.deepEqual(ok.saldos, { '2026-01': { ini: 100, fim: 200 } });
+  assert.deepEqual(lerBackup(exportar([], [], {}, undefined, { '2026-01': { ini: 100, fim: 200 } })).saldos, { '2026-01': { ini: 100, fim: 200 } });
+  assert.throws(() => lerBackup(exportar([], [], {}, undefined, { janeiro: { ini: 1, fim: 2 } })), /saldos inválidos/);
+});

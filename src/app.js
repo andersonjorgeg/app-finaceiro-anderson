@@ -15,7 +15,7 @@ const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 const $ = (id) => document.getElementById(id);
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const aviso = (texto) => `<p class="aviso"><span aria-hidden="true">⚠</span> ${esc(texto)}</p>`;
-const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
+const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, saldos: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
 let catDe = criarCategorizador();
 
 // Larguras via CSSOM (a CSP proíbe style="" no HTML).
@@ -152,14 +152,24 @@ function renderGraficos() {
       <p class="dica" aria-live="polite"><b>${esc(rotMes(s.meses[i]))}:</b> ${esc(dica)}</p>${extra}</section>`;
   };
   const cartaoLinha = () => {
-    const L = D.saldoNoMes(st.vis);
-    const nomes = L.segmentos.map((sg) => curto(sg.mes) + (st.parc.has(sg.mes) ? '*' : ''));
-    const menor = (sg) => Math.min(...sg.pontos.map((p) => p.saldo));
-    return `<section class="card"><h2>Saldo ao longo do mês</h2>
-      <p class="legenda"><span class="chave s1"></span>Sobrou <span class="chave negativo"></span>Faltou</p>
-      ${graficoLinha({ ...L, sel: L.segmentos.findIndex((sg) => sg.mes === st.mes), rotulos: nomes, descricao: 'Saldo acumulado dia a dia dentro de cada mês' })}
-      <p class="dica" id="dica-linha" aria-live="polite">Cada mês começa em R$ 0 no dia em que abre. Toque no gráfico para ver o saldo de um dia.</p>
-      ${tabela(['Mês', 'Menor saldo', 'Saldo final'], L.segmentos.map((sg) => [rotMes(sg.mes), R(menor(sg)), R(sg.pontos.at(-1).saldo)]))}</section>`;
+    const L = D.saldoDiario(st.txs, st.saldos);
+    if (!L.t0) return '<section class="card"><h2>Saldo da conta</h2><p class="nota">Para ver o saldo real da conta dia a dia, importe os extratos de novo. Os lançamentos não duplicam.</p></section>';
+    const fimDe = (m) => `${m}-${String(new Date(+m.slice(0, 4), +m.slice(5, 7), 0).getDate()).padStart(2, '0')}`;
+    const faixas = D.listaMeses(st.vis).map((m) => {
+      const pr = st.mesCfg.ativo ? D.periodo(st.txs, st.mesCfg, m) : { de: `${m}-01`, ate: fimDe(m) };
+      return { mes: m, de: D.indiceDia(L.t0, pr.de), ate: D.indiceDia(L.t0, pr.ate), rotulo: curto(m) + (st.parc.has(m) ? '*' : ''), sel: m === st.mes };
+    });
+    const linhas = faixas.map((b) => {
+      const v = L.valores.slice(Math.max(0, b.de), b.ate + 1).filter((x) => x !== null);
+      return v.length ? [rotMes(b.mes), R(Math.min(...v)), R(v.at(-1))] : null;
+    }).filter(Boolean);
+    const faltam = [...new Set(st.txs.map((t) => t.data.slice(0, 7)))].filter((m) => !st.saldos[m]).sort();
+    return `<section class="card"><h2>Saldo da conta</h2>
+      <p class="legenda"><span class="chave s1"></span>Positivo <span class="chave negativo"></span>Negativo (limite da conta)</p>
+      ${graficoLinha({ ...L, faixas, descricao: 'Saldo da conta no fim de cada dia' })}
+      <p class="dica" id="dica-linha" aria-live="polite">Saldo no fim de cada dia, com os meses financeiros ao fundo. Toque no gráfico para ver um dia.</p>
+      ${faltam.length ? `<p class="nota">Sem saldo guardado de ${faltam.map((m) => abrev(m)).join(', ')}: importe esses extratos de novo para completar a linha.</p>` : ''}
+      ${tabela(['Mês', 'Menor saldo', 'Saldo final'], linhas)}</section>`;
   };
   const lin = (...cols) => s.meses.map((m, i) => [rotMes(m), ...cols.map((c) => R(c[i]))]);
   box.innerHTML =
@@ -181,9 +191,8 @@ $('graficos').addEventListener('click', (e) => {
   const i = Math.floor((e.clientX - svg.getBoundingClientRect().left) / Number(svg.dataset.dia));
   const v = svg.dataset.v.split(',')[i];
   if (!v) return;
-  const [mes, saldo] = v.split(':');
   const dia = new Date(Date.parse(`${svg.dataset.t0}T00:00:00Z`) + i * 864e5).toISOString().slice(0, 10);
-  $('dica-linha').innerHTML = `<b>${dm(dia)} (${esc(rotMes(mes))}):</b> saldo do mês até aqui ${esc(R(Number(saldo)))}`;
+  $('dica-linha').innerHTML = `<b>${dm(dia)}:</b> saldo da conta ${esc(R(Number(v)))}`;
 });
 $('graficos').addEventListener('scroll', (e) => {
   if (!e.target.classList?.contains('rolagem') || e.target.classList.contains('lin')) return;
@@ -319,7 +328,7 @@ $('mes-inicios').addEventListener('click', (e) => {
 
 $('exportar').addEventListener('click', () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([exportar(st.txs, st.regras, st.memo, st.mesCfg)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([exportar(st.txs, st.regras, st.memo, st.mesCfg, st.saldos)], { type: 'application/json' }));
   a.download = `backup-financeiro-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -336,6 +345,7 @@ $('backup-arq').addEventListener('change', async (e) => {
     const tem = new Set(st.regras.map((r) => r.join('\u0000')));
     st.regras = [...st.regras, ...d.regras.filter((r) => !tem.has(r.join('\u0000')))]; // junta, não apaga regras locais
     st.memo = { ...st.memo, ...d.memo };
+    if (d.saldos) { st.saldos = { ...st.saldos, ...d.saldos }; await gravarConfig('saldos', st.saldos); }
     if (d.inicio) { st.mesCfg = d.inicio; await gravarConfig('mes', st.mesCfg); }
     catDe = criarCategorizador(st.regras, st.memo);
     await gravar(d.transacoes);
@@ -352,6 +362,8 @@ $('apagar-mes').addEventListener('click', async () => {
   if (!ids.length || !confirm(`Apagar as ${ids.length} transações do extrato de ${nomeMes(ym)} deste aparelho?`)) return;
   await apagar(ids);
   st.txs = st.txs.filter((t) => !t.data.startsWith(ym));
+  delete st.saldos[ym];
+  await gravarConfig('saldos', st.saldos);
   msg(`Extrato de ${nomeMes(ym)} apagado.`);
   render();
 });
@@ -369,6 +381,7 @@ async function importar(arquivos) {
     if (r.transacoes.length) r.avisos.forEach((a) => avisos.push(`${f.name}: ${a}`));
     if (!r.transacoes.length) { avisos.push(`${f.name}: não encontrei a movimentação da conta corrente. Esse arquivo é um extrato consolidado do Santander (PDF, .md ou .txt)?`); continue; }
     ok++;
+    if (r.saldoInicial !== null && r.saldoFinal !== null) st.saldos[r.mes] = { ini: r.saldoInicial, fim: r.saldoFinal };
     const antes = todas.length;
     todas = mesclar(todas, r.transacoes);
     lidas += r.transacoes.length; novas += todas.length - antes;
@@ -376,6 +389,7 @@ async function importar(arquivos) {
     st.mes = r.mes;
   }
   st.txs = todas;
+  try { await gravarConfig('saldos', st.saldos); } catch { /* o aviso de salvar já aparece junto dos lançamentos */ }
   const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
   const resumo = ok ? `<p class="info" role="status"><span aria-hidden="true">✓</span> ${plural(ok, 'arquivo lido', 'arquivos lidos')} · ${plural(novas, 'lançamento novo', 'lançamentos novos')} · ${plural(lidas - novas, 'duplicado', 'duplicados')} (já estavam salvos).</p>` : '';
   $('avisos').innerHTML = resumo + avisos.map(aviso).join('');
@@ -398,6 +412,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   try {
     st.txs = await lerTodas();
     st.regras = (await lerConfig('regras')) ?? st.regras;
+    st.saldos = (await lerConfig('saldos')) ?? {};
     const m2 = renormalizarMemo((await lerConfig('memo')) ?? {}); // nomes antigos passam pela regra nova de agrupamento
     st.memo = m2;
     const p = mesclarPadrao(st.regras, (await lerConfig('padraoVistos')) ?? []); // regras padrão novas entram sem apagar as suas

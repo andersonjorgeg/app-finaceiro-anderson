@@ -83,32 +83,50 @@ export function graficoColunas({ rotulos, meses, series, empilhado = false, sel 
   return `<div class="grafbox">${eixo}</svg><div class="rolagem" data-centro="${f((sel + 0.5) * banda)}">${svg}</svg></div></div>`;
 }
 
-// Linha do saldo dentro de cada mês (cada mês recomeça em 0). DIA = largura de um dia em px (~2 meses por tela).
-// A parte acima do zero usa a cor normal e a abaixo usa a cor de negativo (duas cópias da linha, cada uma cortada num lado do zero).
+// Linha do saldo da conta (fim de cada dia). DIA = largura de um dia em px (~2 meses por tela).
+// Acima do zero usa a cor normal e abaixo a de negativo (duas cópias da linha, cada uma cortada de um lado do zero).
+// faixas: [{ de, ate, rotulo, sel }] em índices de dia (meses financeiros, ao fundo).
 const DIA = 5.5;
-export function graficoLinha({ segmentos, dias, porDia, t0, sel = -1, rotulos, descricao = '' }) {
-  const todos = segmentos.flatMap((s) => s.pontos.map((p) => p.saldo));
-  const { lo, hi, ticks } = escala(Math.min(...todos, 0), Math.max(...todos, 0));
+export function graficoLinha({ t0, valores, faixas = [], descricao = '' }) {
+  const vs = valores.filter((v) => v !== null);
+  const { lo, hi, ticks } = escala(Math.min(...vs, 0), Math.max(...vs, 0));
   const y = (v) => MT + (H - MT - MB) * (1 - (v - lo) / (hi - lo));
-  const larg = (dias + 2) * DIA, x = (d) => d * DIA;
+  const x = (d) => (d + 0.5) * DIA;
+  const larg = (valores.length + 1) * DIA;
   let eixo = `<svg class="graf eixoy" width="${ML}" height="${H}" viewBox="0 0 ${ML} ${H}" aria-hidden="true">`;
-  let svg = `<svg class="graf plot linha" width="${f(larg)}" height="${H}" viewBox="0 0 ${f(larg)} ${H}" role="img" aria-label="${descricao}" data-dia="${DIA}" data-t0="${t0}" data-v="${porDia.map((d) => (d ? `${d.mes}:${d.saldo}` : '')).join(',')}">`;
+  let svg = `<svg class="graf plot linha" width="${f(larg)}" height="${H}" viewBox="0 0 ${f(larg)} ${H}" role="img" aria-label="${descricao}" data-dia="${DIA}" data-t0="${t0}" data-v="${valores.map((v) => (v === null ? '' : v)).join(',')}">`;
   svg += `<defs><clipPath id="cima"><rect x="0" y="0" width="${f(larg)}" height="${f(y(0))}"/></clipPath><clipPath id="baixo"><rect x="0" y="${f(y(0))}" width="${f(larg)}" height="${H}"/></clipPath></defs>`;
+  faixas.forEach((b, i) => {
+    const de = Math.max(0, b.de) * DIA, ate = Math.min(valores.length, b.ate + 1) * DIA;
+    if (ate <= de) return;
+    if (b.sel) svg += `<rect class="sel" x="${f(de)}" y="${MT}" width="${f(ate - de)}" height="${H - MT - MB}"/>`;
+    else if (i % 2) svg += `<rect class="faixa" x="${f(de)}" y="${MT}" width="${f(ate - de)}" height="${H - MT - MB}"/>`;
+    svg += `<text class="eixo${b.sel ? ' forte' : ''}" x="${f(de + 4)}" y="${H - 6}">${b.rotulo}</text>`;
+  });
   for (const t of ticks) {
     svg += `<line class="${t === 0 ? 'zero' : 'grade'}" x1="0" x2="${f(larg)}" y1="${f(y(t))}" y2="${f(y(t))}"/>`;
     eixo += `<text class="eixo" x="${ML - 4}" y="${f(y(t) + 3.5)}" text-anchor="end">${compacto.format(t / 100)}</text>`;
   }
-  segmentos.forEach((sg, i) => {
-    const de = x(sg.pontos[0].dia), ate = x(sg.pontos.at(-1).dia + 1);
-    if (i === sel) svg += `<rect class="sel" x="${f(de)}" y="${MT}" width="${f(ate - de)}" height="${H - MT - MB}"/>`;
-    else if (i % 2) svg += `<rect class="faixa" x="${f(de)}" y="${MT}" width="${f(ate - de)}" height="${H - MT - MB}"/>`;
-    const pts = sg.pontos.map((p) => `${f(x(p.dia + 0.5))},${f(y(p.saldo))}`).join(' ');
-    svg += `<polyline class="ln s1" clip-path="url(#cima)" points="${pts}"/><polyline class="ln negativo" clip-path="url(#baixo)" points="${pts}"/>`;
-    const u = sg.pontos.at(-1);
-    svg += `<circle class="pt ${u.saldo < 0 ? 'negativo' : 's1'}" cx="${f(x(u.dia + 0.5))}" cy="${f(y(u.saldo))}" r="3"/>`;
-    svg += `<text class="val" x="${f(x(u.dia + 0.5) - 5)}" y="${f(y(u.saldo) - 6)}" text-anchor="end">${curto(u.saldo, false)}</text>`;
-    svg += `<text class="eixo${i === sel ? ' forte' : ''}" x="${f(de + 3)}" y="${H - 6}">${rotulos[i]}</text>`;
-  });
-  const centro = sel >= 0 ? (x(segmentos[sel].pontos[0].dia) + x(segmentos[sel].pontos.at(-1).dia + 1)) / 2 : larg;
+  // um trecho por sequência de dias com saldo (mês sem extrato abre um buraco)
+  let trecho = [];
+  const fecha = () => {
+    if (trecho.length > 1) {
+      const pts = trecho.map(([d, v]) => `${f(x(d))},${f(y(v))}`).join(' ');
+      svg += `<polyline class="ln s1" clip-path="url(#cima)" points="${pts}"/><polyline class="ln negativo" clip-path="url(#baixo)" points="${pts}"/>`;
+    }
+    trecho = [];
+  };
+  valores.forEach((v, d) => (v === null ? fecha() : trecho.push([d, v])));
+  fecha();
+  // pontos de destaque: menor saldo e saldo do último dia
+  const iMin = valores.indexOf(Math.min(...vs)), iUlt = valores.length - 1;
+  const marca = (d, texto, ancora) => {
+    const v = valores[d];
+    return `<circle class="pt ${v < 0 ? 'negativo' : 's1'}" cx="${f(x(d))}" cy="${f(y(v))}" r="3.5"/><text class="val" x="${f(x(d))}" y="${f(y(v) + (v < 0 ? 15 : -7))}" text-anchor="${ancora}">${texto}</text>`;
+  };
+  if (valores[iMin] < 0 && iMin !== iUlt) svg += marca(iMin, `menor ${curto(valores[iMin], false)}`, 'middle');
+  if (valores[iUlt] !== null) svg += marca(iUlt, curto(valores[iUlt], false), 'end');
+  const sel = faixas.find((b) => b.sel);
+  const centro = sel ? ((sel.de + sel.ate) / 2) * DIA : larg;
   return `<div class="grafbox">${eixo}</svg><div class="rolagem lin" data-centro="${f(centro)}">${svg}</svg></div></div>`;
 }

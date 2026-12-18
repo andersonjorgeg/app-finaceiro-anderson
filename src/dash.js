@@ -125,30 +125,28 @@ export function fraseResumo(gastos, anterior, maior, fmt, semPct = 0) {
   return `Você gastou ${fmt(gastos)}${dif}.${partes.length ? ` ${partes.join('; ')}.` : ''}`;
 }
 
-// ---- Saldo ao longo do mês financeiro (linha): começa em 0 no dia em que o mês abre e soma entradas e saídas ----
-// Retorna { t0 (ISO do dia 0), dias, segmentos: [{ mes, pontos: [{ dia, saldo }] }], porDia: [{ mes, saldo } | null] }
-export function saldoNoMes(txs, n = 12) {
-  const meses = listaMeses(txs).slice(-n);
-  const dias = new Map(meses.map((m) => [m, new Map()]));
-  for (const t of txs) if (dias.has(mesDe(t))) dias.get(mesDe(t)).set(t.data, (dias.get(mesDe(t)).get(t.data) || 0) + t.valor);
-  const primeira = meses.flatMap((m) => [...dias.get(m).keys()]).sort()[0];
-  if (!primeira) return { t0: null, dias: 0, segmentos: [], porDia: [] };
-  const t0 = Date.parse(`${primeira}T00:00:00Z`) - 864e5; // um dia antes: o ponto zero do primeiro mês
-  const idx = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - t0) / 864e5);
-  const segmentos = [];
-  const porDia = [];
-  for (const mes of meses) {
-    const ordem = [...dias.get(mes)].sort(([a], [b]) => (a < b ? -1 : 1));
-    let acc = 0;
-    const pontos = [{ dia: idx(ordem[0][0]) - 1, saldo: 0 }];
-    for (const [data, v] of ordem) { acc += v; pontos.push({ dia: idx(data), saldo: acc }); }
-    segmentos.push({ mes, pontos });
-    // saldo de cada dia do mês (dias sem lançamento repetem o anterior)
-    let k = 0;
-    for (let d = pontos[0].dia; d <= pontos.at(-1).dia; d++) {
-      while (k + 1 < pontos.length && pontos[k + 1].dia <= d) k++;
-      porDia[d] = { mes, saldo: pontos[k].saldo };
-    }
+// ---- Saldo da conta dia a dia (linha) ----
+// Usa o saldo inicial de cada extrato (guardado ao importar) + os lançamentos do dia. Meses sem saldo guardado ficam de fora.
+const DIA_MS = 864e5;
+const isoDe = (ms) => new Date(ms).toISOString().slice(0, 10);
+export const indiceDia = (t0, iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${t0}T00:00:00Z`)) / DIA_MS);
+
+// saldos: { 'AAAA-MM': { ini, fim } }. Retorna { t0, valores } (valores[i] = saldo no fim do dia t0+i, ou null onde não há extrato).
+export function saldoDiario(txs, saldos) {
+  const porDia = new Map();
+  for (const ym of Object.keys(saldos).sort()) {
+    const dias = new Map();
+    for (const t of txs) if (t.data.startsWith(ym)) dias.set(t.data, (dias.get(t.data) || 0) + t.valor);
+    if (!dias.size) continue;
+    const ultimo = Date.parse(`${[...dias.keys()].sort().at(-1)}T00:00:00Z`);
+    let acc = saldos[ym].ini;
+    porDia.set(isoDe(Date.parse(`${ym}-01T00:00:00Z`) - DIA_MS), acc); // fim do dia anterior = saldo inicial
+    for (let d = Date.parse(`${ym}-01T00:00:00Z`); d <= ultimo; d += DIA_MS) { acc += dias.get(isoDe(d)) || 0; porDia.set(isoDe(d), acc); }
   }
-  return { t0: new Date(t0).toISOString().slice(0, 10), dias: Math.max(...segmentos.map((s) => s.pontos.at(-1).dia)) + 1, segmentos, porDia: Array.from(porDia, (x) => x ?? null) };
+  const chaves = [...porDia.keys()].sort();
+  if (!chaves.length) return { t0: null, valores: [] };
+  const t0 = chaves[0];
+  const valores = Array(indiceDia(t0, chaves.at(-1)) + 1).fill(null);
+  for (const [iso, v] of porDia) valores[indiceDia(t0, iso)] = v;
+  return { t0, valores };
 }

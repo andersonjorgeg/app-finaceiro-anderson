@@ -70,14 +70,16 @@ test('gastosPorCategoria com fatura cria "Cartão de crédito" (fictício)', () 
   assert.deepEqual(D.gastosPorCategoria(t, '2026-01', catDe, true), [{ categoria: D.CARTAO, total: 4000 }, { categoria: 'Mercado', total: 1000 }]);
 });
 
-test('saldoNoMes: cada mês recomeça em 0 e acumula por dia (fictício)', () => {
-  const tx = (mes, data, valor) => ({ id: data + valor, mes, data, tipo: 'PIX ENVIADO', descricao: 'PIX', favorecido: 'X', doc: '1', valor });
-  const L = D.saldoNoMes([tx('2026-02', '2026-01-30', 1000), tx('2026-02', '2026-02-02', -400), tx('2026-03', '2026-02-27', 500)]);
-  assert.equal(L.segmentos.length, 2);
-  assert.deepEqual(L.segmentos[0].pontos.map((p) => p.saldo), [0, 1000, 600]);
-  assert.deepEqual(L.segmentos[1].pontos.map((p) => p.saldo), [0, 500]);
-  const dia = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${L.t0}T00:00:00Z`)) / 864e5);
-  assert.equal(L.porDia[dia('2026-02-01')].saldo, 1000, 'dia sem lançamento repete o anterior');
-  assert.equal(L.porDia[dia('2026-02-02')].saldo, 600);
-  assert.equal(D.saldoNoMes([]).segmentos.length, 0);
+test('saldoDiario: saldo real = saldo inicial + lançamentos do dia, com buraco onde falta extrato (fictício)', () => {
+  const tx = (data, valor) => ({ id: data + valor, data, tipo: 'PIX ENVIADO', descricao: 'PIX', favorecido: 'X', doc: '1', valor });
+  const L = D.saldoDiario([tx('2026-01-02', -500), tx('2026-01-03', 200), tx('2026-03-01', 100)], { '2026-01': { ini: 1000, fim: 700 }, '2026-03': { ini: 50, fim: 150 } });
+  const v = (iso) => L.valores[D.indiceDia(L.t0, iso)];
+  assert.equal(L.t0, '2025-12-31');
+  assert.equal(v('2025-12-31'), 1000, 'saldo inicial');
+  assert.equal(v('2026-01-01'), 1000, 'dia sem lançamento repete');
+  assert.equal(v('2026-01-02'), 500);
+  assert.equal(v('2026-01-03'), 700, 'bate com o saldo final do extrato');
+  assert.equal(v('2026-02-10'), null, 'fevereiro sem extrato: buraco');
+  assert.equal(v('2026-03-01'), 150);
+  assert.equal(D.saldoDiario([], {}).t0, null);
 });

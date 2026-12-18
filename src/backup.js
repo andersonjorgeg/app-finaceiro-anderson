@@ -2,7 +2,7 @@
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const str = (x) => typeof x === 'string';
 
-export const exportar = (transacoes, regras, memo, inicio) => JSON.stringify({ versao: 1, transacoes, regras, memo, inicio });
+export const exportar = (transacoes, regras, memo, inicio, saldos) => JSON.stringify({ versao: 1, transacoes, regras, memo, inicio, saldos });
 
 export function lerBackup(texto) {
   let d;
@@ -18,6 +18,10 @@ export function lerBackup(texto) {
   if (i !== undefined && !(typeof i.ativo === 'boolean' && Number.isInteger(i.reserva) && i.reserva >= 25 && i.reserva <= 31
     && i.ajustes && typeof i.ajustes === 'object' && Object.values(i.ajustes).every((v) => str(v) && ISO.test(v)))) {
     throw new Error('Backup com início de mês inválido.');
+  }
+  const sd = d.saldos;
+  if (sd !== undefined && !(sd && typeof sd === 'object' && Object.entries(sd).every(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number.isInteger(v?.ini) && Number.isInteger(v?.fim)))) {
+    throw new Error('Backup com saldos inválidos.');
   }
   return d;
 }
