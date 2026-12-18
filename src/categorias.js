@@ -6,7 +6,7 @@ export const REGRAS_PADRAO = [
   ['AGUA', 'Contas'], ['ESGOTO', 'Contas'], ['TELECOM', 'Contas'], ['LUZ', 'Contas'], ['RECARGA', 'Contas'], ['SAQUE', 'Saques'], ['DARF', 'Impostos'], ['JUROS', 'Juros e tarifas'], ['IOF', 'Juros e tarifas'],
 ];
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
-export const chaveFav = (t) => norm(t.favorecido || '').replace(/\s+/g, ' ').trim();
+export const chaveFav = (t) => norm(t.favorecido || t.descricao || '').replace(/\s+/g, ' ').trim();
 
 export function criarCategorizador(regras = REGRAS_PADRAO, memo = {}) {
   const res = regras

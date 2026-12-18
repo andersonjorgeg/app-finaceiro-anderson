@@ -1,5 +1,5 @@
 import { parseExtrato, mesclar } from './parser.js';
-import { criarCategorizador, REGRAS_PADRAO, SEM } from './categorias.js';
+import { criarCategorizador, chaveFav, REGRAS_PADRAO, SEM } from './categorias.js';
 import * as D from './dash.js';
 import { graficoColunas } from './graficos.js';
 import { exportar, lerBackup } from './backup.js';
@@ -14,7 +14,7 @@ const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 const $ = (id) => document.getElementById(id);
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const aviso = (texto) => `<p class="aviso"><span aria-hidden="true">⚠</span> ${esc(texto)}</p>`;
-const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
+const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
 let catDe = criarCategorizador();
 
 // Larguras via CSSOM (a CSP proíbe style="" no HTML).
@@ -64,7 +64,13 @@ function render() {
 
   const cats = D.gastosPorCategoria(st.vis, st.mes, catDe);
   const maxC = cats[0]?.total || 0;
-  $('categorias').innerHTML = cats.map((c) => `<li><div class="lin"><span>${esc(c.categoria)}</span><b>${R(c.total)}</b></div>${barra(c.total, maxC, c.categoria === SEM ? 'neutro' : 'c1')}</li>`).join('');
+  const gastos = D.doMes(st.vis, st.mes).filter((t) => t.valor < 0 && !D.ehFatura(t)).sort((a, b) => a.valor - b.valor);
+  const nomes = nomesCats();
+  const opcoesCat = (atual) => `${[...new Set([...nomes, atual])].map((n) => `<option${n === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="__nova">Nova categoria…</option>`;
+  $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span>${esc(c.categoria)}</span><b>${R(c.total)}</b></div>${barra(c.total, maxC, c.categoria === SEM ? 'neutro' : 'c1')}</summary>
+    <ul class="itens">${gastos.filter((t) => catDe(t) === c.categoria).map((t) => `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)}</small></span>
+      <select data-chave="${esc(chaveFav(t))}" aria-label="Categoria de ${esc(t.favorecido || t.descricao)}">${opcoesCat(c.categoria)}</select></li>`).join('')}</ul>
+    <p class="nota">Mudar a categoria vale para todos os lançamentos iguais a esse.</p></details></li>`).join('');
   $('fatura-fora').textContent = r.fatura ? `Pagamento de fatura (${R(r.fatura)}) fica fora das categorias.` : '';
 
   const comp = D.comparacaoMensal(st.vis);
@@ -160,7 +166,7 @@ async function salvarCats() {
   catch { $('avisos').innerHTML = aviso('Não consegui salvar as categorias neste aparelho.'); }
 }
 
-$('cats').addEventListener('change', async (e) => {
+async function mudarCat(e) {
   const chave = e.target.dataset.chave;
   if (!chave || !e.target.value) return;
   let cat = e.target.value;
@@ -170,7 +176,13 @@ $('cats').addEventListener('change', async (e) => {
   }
   st.memo[chave] = cat;
   await salvarCats();
-});
+}
+$('cats').addEventListener('change', mudarCat);
+$('categorias').addEventListener('change', mudarCat);
+$('categorias').addEventListener('toggle', (e) => {
+  const d = e.target.closest('details');
+  if (d) d.open ? st.abertas.add(d.dataset.cat) : st.abertas.delete(d.dataset.cat);
+}, true);
 $('cats').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (b?.dataset.rmRegra !== undefined) st.regras.splice(+b.dataset.rmRegra, 1);

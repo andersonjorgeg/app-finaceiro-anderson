@@ -22,7 +22,7 @@ const assert = require('assert');
   await p.goto('http://localhost:8765/index.html');
   await p.setInputFiles('#arquivo', path.join(RAIZ, 'test/fixtures/extrato-ficticio-2026-01-janeiro.md'));
   await p.waitForSelector('#painel:not([hidden])');
-  const cat = async (nome) => (await p.locator('#categorias li', { hasText: nome }).first().textContent().catch(() => null));
+  const cat = async (nome) => (await p.locator('#categorias summary', { hasText: nome }).first().textContent().catch(() => null));
   assert(await cat('Sem categoria'), 'tem sem categoria');
 
   // atribuir Ana Paula -> categoria nova "Família" (prompt)
@@ -42,6 +42,16 @@ const assert = require('assert');
   // persistência após reload
   await p.reload(); await p.waitForSelector('#painel:not([hidden])');
   assert(await cat('Família') && await cat('Padaria'), 'persistiu');
+
+  // abrir a categoria no Painel e mover um lançamento para outra categoria
+  await p.click('#categorias summary:has-text("Família")');
+  await p.selectOption('#categorias details[data-cat="Família"] select[data-chave="MARCOS VINICIUS PIRES"]', 'Padaria');
+  await p.waitForFunction(() => document.querySelector('#categorias details[data-cat="Padaria"] select[data-chave="MARCOS VINICIUS PIRES"]'));
+  assert(/R\$\s?78,00/.test(await cat('Família')), 'Família ficou só com a Ana');
+  await p.screenshot({ path: `${SP}/painel-cat.png`, fullPage: true });
+  await p.click('#categorias summary:has-text("Padaria")');
+  await p.selectOption('#categorias details[data-cat="Padaria"] select[data-chave="MARCOS VINICIUS PIRES"]', 'Família');
+  await p.waitForFunction(() => document.querySelector('#categorias details[data-cat="Família"] select[data-chave="MARCOS VINICIUS PIRES"]'));
 
   // exportar
   await p.click('.abas [data-aba=dados]');

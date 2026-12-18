@@ -36,7 +36,7 @@ export function semCategoria(txs, catDe) {
   for (const t of txs.filter(gasto)) {
     const k = chaveFav(t);
     if (!k || catDe(t) !== SEM) continue;
-    const x = m.get(k) || { chave: k, nome: t.favorecido, qtd: 0, total: 0 };
+    const x = m.get(k) || { chave: k, nome: t.favorecido || t.descricao, qtd: 0, total: 0 };
     x.qtd++; x.total -= t.valor;
     m.set(k, x);
   }

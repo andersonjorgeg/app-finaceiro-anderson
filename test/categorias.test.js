@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseExtrato, mesclar } from '../src/parser.js';
-import { criarCategorizador, REGRAS_PADRAO, SEM } from '../src/categorias.js';
+import { criarCategorizador, chaveFav, REGRAS_PADRAO, SEM } from '../src/categorias.js';
 import { semCategoria, gastosPorCategoria, resumo } from '../src/dash.js';
 import { exportar, lerBackup } from '../src/backup.js';
 
@@ -76,4 +76,10 @@ test('contas de luz, recarga, saque e DARF ganham categoria padrão (dados fict�
   assert.equal(cat(t('RECARGA TELEFONE CELULAR')), 'Contas');
   assert.equal(cat(t('SAQUE DINHEIRO BANCO 24H')), 'Saques');
   assert.equal(cat(t('PAGAMENTO DARF EM CANAIS')), 'Impostos');
+});
+
+test('lançamento sem favorecido usa a descrição como chave e pode ser reclassificado (fictício)', () => {
+  const t = { descricao: 'PAGAMENTO CONTA LUZ EM CANAIS', favorecido: '' };
+  const cat = criarCategorizador([], { [chaveFav(t)]: 'Casa' });
+  assert.equal(cat(t), 'Casa');
 });
