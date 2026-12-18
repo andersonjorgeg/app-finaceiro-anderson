@@ -63,5 +63,6 @@ test('dados reais não vão para o repositório (.gitignore)', () => {
 test('precache do service worker lista arquivos que existem', () => {
   const lista = [...sw.matchAll(/'([^']+\.(?:js|mjs|css|html|webmanifest|png))'/g)].map((m) => m[1]);
   assert.ok(lista.length > 10);
+  for (const [f] of codigo) assert.ok(lista.includes(f), `${f} falta na lista ARQUIVOS do sw.js (offline quebraria)`);
   for (const f of lista) assert.doesNotThrow(() => readFileSync(new URL(`../${f}`, import.meta.url)), `falta ${f}`);
 });

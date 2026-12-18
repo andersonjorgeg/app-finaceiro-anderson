@@ -23,6 +23,11 @@ jobs:
           node-version: 22
       - name: Testes (se falhar, não publica)
         run: npm test
+      - name: Teste no navegador (PDF, offline e zero requisições externas)
+        run: |
+          npm install --no-save playwright
+          npx playwright install --with-deps chromium
+          npm run e2e
       - name: Montar só o que o app precisa (sem test/ e sem dados)
         run: |
           mkdir _site

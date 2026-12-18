@@ -65,7 +65,7 @@ function render() {
 
   $('maiores').innerHTML = D.maioresGastos(st.txs, st.mes).map(linha).join('');
 
-  const opcoes = ['Entradas', 'Saídas', ...new Set(D.transacoesDoMes(st.txs, st.mes).map(rotuloCat))];
+  const opcoes = ['Entradas', 'Saídas', ...new Set(D.doMes(st.txs, st.mes).map(rotuloCat))];
   $('filtro').innerHTML = `<option value="">Todas</option>${opcoes.map((o) => `<option>${esc(o)}</option>`).join('')}`;
   $('filtro').value = opcoes.includes(st.filtro) ? st.filtro : '';
   st.filtro = $('filtro').value;
@@ -74,7 +74,7 @@ function render() {
 }
 
 function linha(t) {
-  const compra = t.dataCompra && t.dataCompra !== t.data ? ` · compra ${dm(t.dataCompra)}` : '';
+  const compra = t.dataCompra && t.dataCompra !== t.data ? ` · compra ${esc(dm(t.dataCompra))}` : '';
   return `<li class="tx"><span class="dia">${dm(t.data)}</span>
     <span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${esc(rotuloCat(t))}${compra}</small></span>
     <span class="valor ${t.valor > 0 ? 'pos' : ''}">${R(t.valor)}</span></li>`;
@@ -83,7 +83,7 @@ function linha(t) {
 function renderLista() {
   const q = norm(st.busca);
   const f = st.filtro;
-  const itens = D.transacoesDoMes(st.txs, st.mes).filter((t) =>
+  const itens = D.doMes(st.txs, st.mes).filter((t) =>
     (!q || norm(`${t.favorecido} ${t.descricao}`).includes(q)) &&
     (!f || (f === 'Entradas' ? t.valor > 0 : f === 'Saídas' ? t.valor < 0 : rotuloCat(t) === f)))
     .sort((a, b) => b.data.localeCompare(a.data) || a.id.localeCompare(b.id)); // mesma ordem antes e depois de recarregar
@@ -181,7 +181,7 @@ $('backup-arq').addEventListener('change', async (e) => {
 });
 
 $('apagar-mes').addEventListener('click', async () => {
-  const ids = D.transacoesDoMes(st.txs, st.mes).map((t) => t.id);
+  const ids = D.doMes(st.txs, st.mes).map((t) => t.id);
   if (!ids.length || !confirm(`Apagar ${ids.length} transações de ${nomeMes(st.mes)} deste aparelho?`)) return;
   await apagar(ids);
   st.txs = st.txs.filter((t) => !t.data.startsWith(st.mes));

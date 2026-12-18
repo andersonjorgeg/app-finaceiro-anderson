@@ -60,3 +60,11 @@ test('backup inválido é recusado com mensagem', () => {
   assert.throws(() => lerBackup(JSON.stringify(ruim)), /regras inválidas/);
   assert.throws(() => lerBackup(JSON.stringify({ versao: 1, transacoes: [], regras: [], memo: { a: 1 } })), /memorizadas/);
 });
+
+test('backup com dataCompra malformada é recusado (evita HTML injetado)', () => {
+  const ruim = JSON.parse(exportar(txs, [], {}));
+  ruim.transacoes[0].dataCompra = '<b>x</b>';
+  assert.throws(() => lerBackup(JSON.stringify(ruim)), /transações inválidas/);
+  ruim.transacoes[0].dataCompra = '2026-01-03';
+  assert.doesNotThrow(() => lerBackup(JSON.stringify(ruim)));
+});
