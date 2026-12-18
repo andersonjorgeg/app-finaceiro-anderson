@@ -67,25 +67,26 @@ function render() {
     ['Entradas', r.entradas, rAnt?.entradas, true, ''],
     ['Gastos', r.gastos, rAnt?.gastos, false, 'sem a fatura do cartão'],
     ['Juros + IOF', r.jurosIof, rAnt?.jurosIof, false, r.jurosIof ? 'uso do limite da conta' : 'nada pago neste mês'],
-    ['Fatura paga', r.fatura, rAnt?.fatura, false, 'fora das categorias'],
+    ['Fatura paga', r.fatura, rAnt?.fatura, false, 'aparece como Cartão de crédito'],
   ].map(([nome, v, antes, bom, nota]) => `<div class="mini${nome === 'Juros + IOF' && v ? ' alerta' : ''}"><p class="rotulo">${nome}</p><p class="num">${R(v)}</p>${pilula(v, antes, bom)}<p class="nota">${nota}</p></div>`).join('');
 
-  const cats = D.gastosPorCategoria(st.vis, st.mes, catDe);
-  const catsAnt = ant ? new Map(D.gastosPorCategoria(st.vis, ant, catDe).map((c) => [c.categoria, c.total])) : null;
-  const medias = D.mediaPorCategoria(st.vis, st.mes, catDe, st.parc);
-  const topo = cats.find((c) => c.categoria !== SEM);
+  const cats = D.gastosPorCategoria(st.vis, st.mes, catDe, true);
+  const catsAnt = ant ? new Map(D.gastosPorCategoria(st.vis, ant, catDe, true).map((c) => [c.categoria, c.total])) : null;
+  const medias = D.mediaPorCategoria(st.vis, st.mes, catDe, st.parc, true);
+  const topo = cats.find((c) => c.categoria !== SEM && c.categoria !== D.CARTAO);
   $('frase').textContent = D.fraseResumo(r.gastos, rAnt?.gastos ?? null, topo, R);
   const maxC = Math.max(...cats.map((c) => c.total), ...medias.values(), 0);
   const totalC = cats.reduce((a, c) => a + c.total, 0);
-  const gastos = D.doMes(st.vis, st.mes).filter((t) => t.valor < 0 && !D.ehFatura(t)).sort((a, b) => a.valor - b.valor);
+  const gastos = D.doMes(st.vis, st.mes).filter((t) => t.valor < 0).sort((a, b) => a.valor - b.valor);
   const nomes = nomesCats();
   const opcoesCat = (atual) => `${[...new Set([...nomes, atual])].map((n) => `<option${n === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="__nova">Nova categoria…</option>`;
   $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span>${esc(c.categoria)} <small>${totalC ? Math.round((c.total / totalC) * 100) : 0}%</small> ${catsAnt ? (catsAnt.has(c.categoria) ? pilula(c.total, catsAnt.get(c.categoria), false, true) : '<span class="pil igual">novo</span>') : ''}</span><b>${R(c.total)}</b></div>${barra(c.total, maxC, c.categoria === SEM ? 'neutro' : 'c1', medias.get(c.categoria))}</summary>
-    <ul class="itens">${gastos.filter((t) => catDe(t) === c.categoria).map((t) => `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)} · <u>${esc(c.categoria)} ▾</u></small></span>
+    <ul class="itens">${gastos.filter((t) => (D.ehFatura(t) ? D.CARTAO : catDe(t)) === c.categoria).map((t) => D.ehFatura(t)
+      ? `<li class="tx2"><span class="desc"><b>Pagamento da fatura</b><small>${dm(t.data)} · ${R(-t.valor)}</small></span></li>`
+      : `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)} · <u>${esc(c.categoria)} ▾</u></small></span>
       <select data-chave="${esc(chaveFav(t))}" aria-label="Categoria de ${esc(t.favorecido || t.descricao)}">${opcoesCat(c.categoria)}</select></li>`).join('')}</ul>
-    <p class="nota">Toque no nome para mudar a categoria. Vale para todos os lançamentos iguais a esse.</p></details></li>`).join('');
+    <p class="nota">${c.categoria === D.CARTAO ? 'É o valor pago da fatura. As compras do cartão não aparecem no extrato da conta.' : 'Toque no nome para mudar a categoria. Vale para todos os lançamentos iguais a esse.'}</p></details></li>`).join('');
   $('leg-cat').textContent = [catsAnt && '▲▼ vs mês anterior', medias.size && 'tracejado = média dos últimos meses', 'toque para abrir'].filter(Boolean).join(' · ');
-  $('fatura-fora').textContent = r.fatura ? `Pagamento de fatura (${R(r.fatura)}) fica fora das categorias.` : '';
 
   const comp = D.comparacaoMensal(st.vis);
   const maxM = Math.max(...comp.flatMap((x) => [x.entradas, x.gastos]), 1);

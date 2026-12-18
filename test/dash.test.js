@@ -58,3 +58,13 @@ test('comparações: mês de comparação, variação, média e frase (fictício
   assert.equal(D.fraseResumo(300, 200, { categoria: 'Mercado', total: 300 }, f), 'Você gastou R$3, R$1 a mais que no mês anterior. O maior grupo foi Mercado (R$3).');
   assert.equal(D.fraseResumo(0, null, null, f), 'Nenhum gasto neste mês.');
 });
+
+test('gastosPorCategoria com fatura cria "Cartão de crédito" (fictício)', () => {
+  const t = [
+    { id: 'a', data: '2026-01-10', tipo: 'PIX ENVIADO', descricao: 'PIX ENVIADO', favorecido: 'X', doc: '1', valor: -1000 },
+    { id: 'b', data: '2026-01-12', tipo: 'PAGAMENTO CARTAO CREDITO', descricao: 'PAGAMENTO CARTAO CREDITO', favorecido: '', doc: '2', valor: -4000 },
+  ];
+  const catDe = () => 'Mercado';
+  assert.deepEqual(D.gastosPorCategoria(t, '2026-01', catDe), [{ categoria: 'Mercado', total: 1000 }]);
+  assert.deepEqual(D.gastosPorCategoria(t, '2026-01', catDe, true), [{ categoria: D.CARTAO, total: 4000 }, { categoria: 'Mercado', total: 1000 }]);
+});

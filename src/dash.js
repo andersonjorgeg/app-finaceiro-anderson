@@ -19,9 +19,14 @@ export function resumo(txs, mes) {
   return { ...r, saldo: r.entradas - r.saidas };
 }
 
-export function gastosPorCategoria(txs, mes, catDe) {
+export const CARTAO = 'Cartão de crédito';
+// comFatura: o pagamento da fatura vira a categoria "Cartão de crédito" (as compras do cartão não vêm no extrato da conta).
+export function gastosPorCategoria(txs, mes, catDe, comFatura = false) {
   const m = new Map();
-  for (const t of doMes(txs, mes).filter(gasto)) m.set(catDe(t), (m.get(catDe(t)) || 0) - t.valor);
+  for (const t of doMes(txs, mes).filter((x) => comFatura ? x.valor < 0 : gasto(x))) {
+    const c = ehFatura(t) ? CARTAO : catDe(t);
+    m.set(c, (m.get(c) || 0) - t.valor);
+  }
   return [...m].map(([categoria, total]) => ({ categoria, total })).sort((a, b) => b.total - a.total);
 }
 
@@ -104,11 +109,11 @@ export function mesDeComparacao(txs, mes, parc) {
 export const variacao = (atual, antes) => (antes > 0 ? Math.round(((atual - antes) / antes) * 100) : null);
 
 // Média por categoria dos até 3 meses completos antes de `mes`. Só vale com 2 meses ou mais.
-export function mediaPorCategoria(txs, mes, catDe, parc) {
+export function mediaPorCategoria(txs, mes, catDe, parc, comFatura = false) {
   const ms = listaMeses(txs).filter((m) => m < mes && !parc.has(m)).slice(-3);
   if (ms.length < 2) return new Map();
   const soma = new Map();
-  for (const m of ms) for (const c of gastosPorCategoria(txs, m, catDe)) soma.set(c.categoria, (soma.get(c.categoria) || 0) + c.total);
+  for (const m of ms) for (const c of gastosPorCategoria(txs, m, catDe, comFatura)) soma.set(c.categoria, (soma.get(c.categoria) || 0) + c.total);
   return new Map([...soma].map(([k, v]) => [k, Math.round(v / ms.length)]));
 }
 
