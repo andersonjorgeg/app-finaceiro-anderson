@@ -1,0 +1,6 @@
+{
+  "name": "app-financeiro",
+  "private": true,
+  "type": "module",
+  "scripts": { "test": "node --test test/parser.test.js" }
+}
