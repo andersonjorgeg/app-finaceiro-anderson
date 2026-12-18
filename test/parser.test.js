@@ -94,3 +94,15 @@ test('espaços diferentes (PDF x .md) geram exatamente os mesmos ids', () => {
   assert.deepEqual(parseExtrato(comoPdf).transacoes.map((t) => t.id), r.transacoes.map((t) => t.id));
   assert.deepEqual(parseExtrato(comoPdf).avisos, []);
 });
+
+test('saque: linha 2 só com data/hora não vira favorecido (dados fictícios)', () => {
+  const r = parseExtrato(`EXTRATO CONSOLIDADO
+janeiro/2026
+SALDO EM 31/12 100,00
+02/01 SAQUE DINHEIRO BANCO 24H 000001 50,00-
+02/01 10:30
+SALDO EM 02/01 50,00
+Saldos por Período`);
+  assert.equal(r.transacoes.length, 1);
+  assert.equal(r.transacoes[0].favorecido, '');
+});

@@ -68,3 +68,12 @@ test('backup com dataCompra malformada é recusado (evita HTML injetado)', () =>
   ruim.transacoes[0].dataCompra = '2026-01-03';
   assert.doesNotThrow(() => lerBackup(JSON.stringify(ruim)));
 });
+
+test('contas de luz, recarga, saque e DARF ganham categoria padrão (dados fictícios)', () => {
+  const cat = criarCategorizador();
+  const t = (descricao) => ({ descricao, favorecido: '' });
+  assert.equal(cat(t('PAGAMENTO CONTA LUZ EM CANAIS')), 'Contas');
+  assert.equal(cat(t('RECARGA TELEFONE CELULAR')), 'Contas');
+  assert.equal(cat(t('SAQUE DINHEIRO BANCO 24H')), 'Saques');
+  assert.equal(cat(t('PAGAMENTO DARF EM CANAIS')), 'Impostos');
+});
