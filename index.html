@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="color-scheme" content="light dark">
+<title>Meu caixa</title>
+<meta name="theme-color" content="#1b1915">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="topo">
+  <h1>meu caixa</h1>
+  <select id="mes" aria-label="Mês" hidden></select>
+  <label class="botao" for="arquivo">Importar</label>
+  <input id="arquivo" type="file" accept=".md,.txt,.pdf,text/plain,application/pdf" multiple hidden>
+</header>
+<main>
+  <div id="avisos"></div>
+  <section id="vazio" class="card vazio" hidden>
+    <h2>Nenhum extrato ainda</h2>
+    <p>Importe o extrato do Santander (PDF, .md ou .txt). Tudo fica só neste aparelho: nada é enviado para a internet.</p>
+  </section>
+  <div id="cats" hidden>
+    <section class="card">
+      <h2>Sem categoria</h2>
+      <p class="nota">Escolha uma vez por favorecido: o app memoriza.</p>
+      <ul id="sem" class="lista"></ul>
+    </section>
+    <section class="card">
+      <h2>Regras por palavra-chave</h2>
+      <ul id="regras" class="lista"></ul>
+      <form id="nova-regra" class="filtros">
+        <input id="kw" type="text" placeholder="Palavra" aria-label="Palavra-chave" required>
+        <input id="catnome" type="text" list="lista-cats" placeholder="Categoria" aria-label="Categoria" required>
+        <button class="botao" type="submit">Adicionar</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Memorizados</h2>
+      <ul id="memo" class="lista"></ul>
+    </section>
+    <datalist id="lista-cats"></datalist>
+  </div>
+  <div id="dados" hidden>
+    <section class="card">
+      <h2>Backup</h2>
+      <p class="nota">O arquivo JSON é salvo só no aparelho e não é enviado a lugar nenhum. Ele tem todos os seus lançamentos em texto puro: guarde onde só você acessa.</p>
+      <div class="acoes">
+        <button id="exportar" class="botao" type="button">Exportar backup</button>
+        <label class="botao sec" for="backup-arq">Importar backup</label>
+        <input id="backup-arq" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p id="dados-msg" class="nota" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>Apagar</h2>
+      <p class="nota" id="dados-resumo"></p>
+      <button id="apagar-mes" class="botao perigo" type="button" hidden></button>
+    </section>
+  </div>
+  <div id="painel" hidden>
+    <section class="card hero">
+      <p class="rotulo">Saldo do mês</p>
+      <p id="saldo" class="grande"></p>
+      <div class="duo">
+        <div><p class="rotulo">Entradas</p><p id="entradas" class="num"></p></div>
+        <div><p class="rotulo">Saídas</p><p id="saidas" class="num"></p><p id="nota-fatura" class="nota"></p></div>
+      </div>
+    </section>
+    <section class="card juros" id="juros"></section>
+    <section class="card">
+      <h2>Gastos por categoria</h2>
+      <ul id="categorias" class="barras"></ul>
+      <p id="fatura-fora" class="nota"></p>
+    </section>
+    <section class="card">
+      <h2>Entradas e gastos por mês</h2>
+      <p class="legenda"><span class="chave c1"></span>Entradas <span class="chave c2"></span>Gastos (sem fatura)</p>
+      <ul id="meses" class="barras"></ul>
+    </section>
+    <section class="card">
+      <h2>Maiores gastos</h2>
+      <ol id="maiores" class="lista"></ol>
+    </section>
+    <section class="card">
+      <h2>Transações</h2>
+      <div class="filtros">
+        <input id="busca" type="search" placeholder="Buscar" aria-label="Buscar">
+        <select id="filtro" aria-label="Filtrar"></select>
+      </div>
+      <ul id="lista" class="lista"></ul>
+    </section>
+  </div>
+</main>
+<nav class="abas" aria-label="Seções">
+  <button type="button" data-aba="painel">Painel</button>
+  <button type="button" data-aba="cats">Categorias</button>
+  <button type="button" data-aba="dados">Dados</button>
+</nav>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+# Dados reais nunca vão para o repositório (GitHub Pages é público)
+extratos/
+dados-reais/
+*.pdf
+backup*.json
+node_modules/
+
+# exceção: PDF fictício de teste
+!test/fixtures/*.pdf

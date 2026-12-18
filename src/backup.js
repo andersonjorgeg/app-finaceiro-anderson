@@ -1,0 +1,18 @@
+// Backup JSON: só para arquivo local. lerBackup valida tudo antes de tocar nos dados.
+const ISO = /^\d{4}-\d{2}-\d{2}$/;
+const str = (x) => typeof x === 'string';
+
+export const exportar = (transacoes, regras, memo) => JSON.stringify({ versao: 1, transacoes, regras, memo });
+
+export function lerBackup(texto) {
+  let d;
+  try { d = JSON.parse(texto); } catch { throw new Error('O arquivo não é um JSON válido.'); }
+  if (d?.versao !== 1 || !Array.isArray(d.transacoes) || !Array.isArray(d.regras) || !d.memo || typeof d.memo !== 'object' || Array.isArray(d.memo)) {
+    throw new Error('O arquivo não é um backup deste app.');
+  }
+  const tx = (t) => t && str(t.id) && ISO.test(t.data) && Number.isInteger(t.valor) && str(t.tipo) && str(t.descricao) && str(t.favorecido) && (t.dataCompra === undefined || ISO.test(t.dataCompra));
+  if (!d.transacoes.every(tx)) throw new Error('Backup com transações inválidas.');
+  if (!d.regras.every((r) => Array.isArray(r) && r.length === 2 && r.every(str))) throw new Error('Backup com regras inválidas.');
+  if (!Object.values(d.memo).every(str)) throw new Error('Backup com categorias memorizadas inválidas.');
+  return d;
+}
