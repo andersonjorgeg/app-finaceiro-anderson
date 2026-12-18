@@ -83,3 +83,27 @@ test('lançamento sem favorecido usa a descrição como chave e pode ser reclass
   const cat = criarCategorizador([], { [chaveFav(t)]: 'Casa' });
   assert.equal(cat(t), 'Casa');
 });
+
+import { normNome, renormalizarMemo, mesclarPadrao } from '../src/categorias.js';
+test('normNome agrupa variantes: acento, pontuação, caixa e sufixo de empresa (fictício)', () => {
+  const v = ['Mercado São José Ltda.', 'MERCADO SAO JOSE LTDA', 'mercado sao jose  S/A', 'Mercado Sao Jose'];
+  assert.equal(new Set(v.map(normNome)).size, 1);
+  assert.equal(normNome('Mercado São José Ltda.'), 'MERCADO SAO JOSE');
+  assert.equal(normNome('LTDA'), 'LTDA', 'só o sufixo: mantém o nome');
+});
+
+test('MERCADO cai em Mercado, mas MERCADO LIVRE não (fictício)', () => {
+  const c = criarCategorizador();
+  assert.equal(c({ favorecido: 'MERCADO SAO JOSE LTDA', descricao: 'DEBITO VISA' }), 'Mercado');
+  assert.equal(c({ favorecido: 'MERCADO LIVRE', descricao: 'DEBITO VISA' }), 'Compras online');
+  assert.equal(c({ favorecido: 'Sacolão da Ana ME', descricao: 'PIX' }), 'Mercado');
+});
+
+test('memorizados antigos passam pela regra nova e regras padrão novas entram sem apagar as da pessoa', () => {
+  assert.deepEqual(renormalizarMemo({ 'ANA SOUZA LTDA': 'X' }), { 'ANA SOUZA': 'X' });
+  const r = mesclarPadrao([['IFOOD', 'Delivery'], ['MEU', 'Meu']], []);
+  assert.ok(r.regras.some(([k]) => k === 'MERCADO') && r.regras.some(([k]) => k === 'MEU'));
+  assert.equal(mesclarPadrao(r.regras, r.vistos).regras.length, r.regras.length, 'segunda vez não duplica');
+  const apagou = mesclarPadrao([['MEU', 'Meu']], REGRAS_PADRAO.map(([k]) => k));
+  assert.ok(!apagou.regras.some(([k]) => k === 'MERCADO'), 'regra padrão já vista e apagada não volta');
+});

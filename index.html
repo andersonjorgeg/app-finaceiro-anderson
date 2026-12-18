@@ -23,12 +23,15 @@
   <section id="vazio" class="card vazio" hidden>
     <h2>Nenhum extrato ainda</h2>
     <p>Importe o extrato do Santander (PDF, .md ou .txt). Tudo fica só neste aparelho: nada é enviado para a internet.</p>
+    <label class="botao" for="arquivo">Importe seu primeiro extrato</label>
   </section>
   <div id="graficos" hidden></div>
   <div id="cats" hidden>
     <section class="card">
       <h2>Sem categoria</h2>
       <p class="nota">Escolha uma vez por favorecido: o app memoriza.</p>
+      <p id="sem-resumo" class="nota"></p>
+      <input id="busca-sem" type="search" placeholder="Buscar favorecido" aria-label="Buscar favorecido sem categoria">
       <ul id="sem" class="lista"></ul>
     </section>
     <section class="card">
@@ -90,6 +93,7 @@
       <h2>Entradas e gastos por mês</h2>
       <p class="legenda"><span class="chave c1"></span>Entradas <span class="chave c2"></span>Gastos (com fatura)</p>
       <ul id="meses" class="barras"></ul>
+      <p class="nota">As barras usam a mesma escala: a maior vale 100%.</p>
     </section>
     <section class="card">
       <h2>Maiores gastos</h2>
@@ -105,6 +109,7 @@
     </section>
   </div>
 </main>
+<div id="toast" class="toast" role="status" hidden><span id="toast-txt"></span> <button id="toast-desfazer" type="button">Desfazer</button></div>
 <nav class="abas" aria-label="Seções">
   <button type="button" data-aba="painel">Painel</button>
   <button type="button" data-aba="graficos">Dashboard</button>

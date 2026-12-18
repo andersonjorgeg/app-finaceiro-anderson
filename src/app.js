@@ -1,5 +1,5 @@
 import { parseExtrato, mesclar } from './parser.js';
-import { criarCategorizador, chaveFav, REGRAS_PADRAO, SEM } from './categorias.js';
+import { criarCategorizador, chaveFav, renormalizarMemo, mesclarPadrao, REGRAS_PADRAO, SEM } from './categorias.js';
 import * as D from './dash.js';
 import { graficoColunas, graficoLinha } from './graficos.js';
 import { exportar, lerBackup } from './backup.js';
@@ -9,6 +9,7 @@ const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' 
 const R = (c) => brl.format(c / 100);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const NOMES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const abrev = (m) => `${NOMES[+m.slice(5) - 1].slice(0, 3)}/${m.slice(0, 4)}`;
 const nomeMes = (m) => `${NOMES[+m.slice(5) - 1]}/${m.slice(0, 4)}`;
 const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 const $ = (id) => document.getElementById(id);
@@ -19,7 +20,7 @@ let catDe = criarCategorizador();
 
 // Larguras via CSSOM (a CSP proíbe style="" no HTML).
 const larguras = () => { document.querySelectorAll('[data-w]').forEach((el) => { el.style.width = `${el.dataset.w}%`; }); document.querySelectorAll('[data-l]').forEach((el) => { el.style.left = `${el.dataset.l}%`; }); };
-const barra = (valor, max, cls = '', media) => `<div class="trilho"><i class="${cls}" data-w="${max && valor ? Math.max(1.5, (valor / max) * 100).toFixed(1) : 0}"></i>${media ? `<b class="med" data-l="${((media / max) * 100).toFixed(1)}" title="média dos meses anteriores: ${R(media)}"></b>` : ''}</div>`;
+const barra = (valor, max, cls = '', media) => `<div class="trilho"><i class="${cls}" data-w="${max && valor ? Math.max(1.5, (valor / max) * 100).toFixed(1) : 0}"></i>${media ? `<b class="med" data-l="${Math.min(100, (media / max) * 100).toFixed(1)}" title="média dos meses anteriores: ${R(media)}"></b>` : ''}</div>`;
 // seta de comparação com o mês anterior (a seta e o texto dizem o que houve; a cor só reforça)
 const pilula = (atual, antes, subirEhBom, curta = false) => {
   const v = D.variacao(atual, antes);
@@ -40,7 +41,7 @@ function centrar(antes) {
 
 function mostrar() {
   const vazio = !st.txs.length;
-  $('vazio').hidden = !(vazio && st.aba === 'painel');
+  $('vazio').hidden = !(vazio && ['painel', 'graficos'].includes(st.aba));
   $('painel').hidden = vazio || st.aba !== 'painel';
   $('mes').hidden = vazio || st.aba === 'cats';
   $('graficos').hidden = vazio || st.aba !== 'graficos';
@@ -63,7 +64,7 @@ function render() {
   renderDados();
   renderGraficos();
   if (!st.txs.length) return;
-  $('mes').innerHTML = [...meses].reverse().map((m) => `<option value="${m}">${esc(rotMes(m))}</option>`).join('');
+  $('mes').innerHTML = [...meses].reverse().map((m) => `<option value="${m}">${abrev(m)}${st.parc.has(m) ? ' (parcial)' : ''}</option>`).join('');
   $('mes').value = st.mes;
 
   const pr = st.mesCfg.ativo ? D.periodo(st.txs, st.mesCfg, st.mes) : null;
@@ -82,20 +83,20 @@ function render() {
   const cats = D.gastosPorCategoria(st.vis, st.mes, catDe, true);
   const catsAnt = ant ? new Map(D.gastosPorCategoria(st.vis, ant, catDe, true).map((c) => [c.categoria, c.total])) : null;
   const medias = D.mediaPorCategoria(st.vis, st.mes, catDe, st.parc, true);
-  const topo = cats.find((c) => c.categoria !== SEM && c.categoria !== D.CARTAO);
-  $('frase').textContent = D.fraseResumo(r.saidas, rAnt?.saidas ?? null, topo, R);
-  const maxC = Math.max(...cats.map((c) => c.total), ...medias.values(), 0);
   const totalC = cats.reduce((a, c) => a + c.total, 0);
+  const semTotal = cats.find((c) => c.categoria === SEM)?.total || 0;
+  const topo = cats.find((c) => c.categoria !== SEM && c.categoria !== D.CARTAO);
+  $('frase').textContent = D.fraseResumo(r.saidas, rAnt?.saidas ?? null, topo, R, totalC ? Math.round((semTotal / totalC) * 100) : 0);
   const gastos = D.doMes(st.vis, st.mes).filter((t) => t.valor < 0).sort((a, b) => a.valor - b.valor);
   const nomes = nomesCats();
-  const opcoesCat = (atual) => `${[...new Set([...nomes, atual])].map((n) => `<option${n === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="__nova">Nova categoria…</option>`;
-  $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span>${esc(c.categoria)} <small>${totalC ? Math.round((c.total / totalC) * 100) : 0}%</small> ${catsAnt ? (catsAnt.has(c.categoria) ? pilula(c.total, catsAnt.get(c.categoria), false, true) : '<span class="pil igual">novo</span>') : ''}</span><b>${R(c.total)}</b></div>${barra(c.total, maxC, c.categoria === SEM ? 'neutro' : 'c1', medias.get(c.categoria))}</summary>
+  const opcoesCat = (atual) => `${[...new Set([...nomes, atual])].filter((n) => n !== SEM).map((n) => `<option${n === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="${SEM}"${atual === SEM ? ' selected' : ''}>${SEM}</option><option value="__nova">Nova categoria…</option>`;
+  $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span>${esc(c.categoria)} <small>${totalC ? Math.round((c.total / totalC) * 100) : 0}%</small> ${catsAnt ? (catsAnt.has(c.categoria) ? pilula(c.total, catsAnt.get(c.categoria), false, true) : '<span class="pil igual">novo</span>') : ''}</span><b>${R(c.total)}</b></div>${barra(c.total, totalC, c.categoria === SEM ? 'neutro' : 'c1', medias.get(c.categoria))}</summary>
     <ul class="itens">${gastos.filter((t) => (D.ehFatura(t) ? D.CARTAO : catDe(t)) === c.categoria).map((t) => D.ehFatura(t)
       ? `<li class="tx2"><span class="desc"><b>Pagamento da fatura</b><small>${dm(t.data)} · ${R(-t.valor)}</small></span></li>`
       : `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)} · <u>${esc(c.categoria)} ▾</u></small></span>
       <select data-chave="${esc(chaveFav(t))}" aria-label="Categoria de ${esc(t.favorecido || t.descricao)}">${opcoesCat(c.categoria)}</select></li>`).join('')}</ul>
     <p class="nota">${c.categoria === D.CARTAO ? 'É o valor pago da fatura. As compras do cartão não aparecem no extrato da conta.' : 'Toque no nome para mudar a categoria. Vale para todos os lançamentos iguais a esse.'}</p></details></li>`).join('');
-  $('leg-cat').textContent = [catsAnt && '▲▼ vs mês anterior', medias.size && 'tracejado = média dos últimos meses', 'toque para abrir'].filter(Boolean).join(' · ');
+  $('leg-cat').textContent = [catsAnt && '▲▼ vs mês anterior', medias.size && 'tracejado = média dos últimos meses', 'barra cheia = todos os gastos do mês', 'toque para abrir'].filter(Boolean).join(' · ');
 
   const comp = D.comparacaoMensal(st.vis);
   const maxM = Math.max(...comp.flatMap((x) => [x.entradas, x.saidas]), 1);
@@ -200,10 +201,13 @@ function renderCats() {
   const nomes = nomesCats();
   $('lista-cats').innerHTML = nomes.map((n) => `<option value="${esc(n)}">`).join('');
   const opcoes = `<option value="">Escolher…</option>${nomes.map((n) => `<option>${esc(n)}</option>`).join('')}<option value="__nova">Nova categoria…</option>`;
-  const sem = D.semCategoria(st.txs, catDe);
+  const todasSem = D.semCategoria(st.txs, catDe);
+  const q = norm($('busca-sem').value);
+  const sem = todasSem.filter((x) => !q || norm(x.nome).includes(q));
+  $('sem-resumo').textContent = todasSem.length ? `Faltam ${todasSem.length} favorecidos · ${R(todasSem.reduce((a, x) => a + x.total, 0))} sem categoria` : '';
   $('sem').innerHTML = sem.map((s) => `<li class="tx2"><span class="desc"><b>${esc(s.nome)}</b><small>${s.qtd}× · ${R(s.total)}</small></span>
     <select data-chave="${esc(s.chave)}" aria-label="Categoria de ${esc(s.nome)}">${opcoes}</select></li>`).join('')
-    || '<li class="nota">Tudo categorizado.</li>';
+    || (st.txs.length ? `<li class="nota">${q ? 'Nenhum favorecido com esse nome.' : 'Tudo categorizado.'}</li>` : '<li class="nota">Importe seu primeiro extrato para classificar os gastos. <label class="botao" for="arquivo">Importar extrato</label></li>');
   $('regras').innerHTML = st.regras.map(([kw, cat], i) => `<li class="tx2"><span class="desc"><b>${esc(kw)}</b><small>→ ${esc(cat)}</small></span>
     <button class="x" type="button" data-rm-regra="${i}" aria-label="Remover regra ${esc(kw)}">×</button></li>`).join('');
   $('memo').innerHTML = Object.entries(st.memo).map(([k, cat]) => `<li class="tx2"><span class="desc"><b>${esc(k)}</b><small>→ ${esc(cat)}</small></span>
@@ -226,9 +230,28 @@ async function mudarCat(e) {
     cat = (prompt('Nome da nova categoria') || '').trim();
     if (!cat) { e.target.value = ''; return; }
   }
+  avisarMudanca(chave, st.memo[chave], cat);
   st.memo[chave] = cat;
   await salvarCats();
 }
+
+// Aviso com "Desfazer" depois de trocar a categoria (some sozinho em 8 s).
+let desfazer = null, tToast;
+function avisarMudanca(chave, antes, cat) {
+  desfazer = { chave, antes };
+  $('toast-txt').textContent = `${chave} agora é ${cat}.`;
+  $('toast').hidden = false;
+  clearTimeout(tToast);
+  tToast = setTimeout(() => { $('toast').hidden = true; desfazer = null; }, 8000);
+}
+$('toast-desfazer').addEventListener('click', async () => {
+  if (!desfazer) return;
+  if (desfazer.antes === undefined) delete st.memo[desfazer.chave]; else st.memo[desfazer.chave] = desfazer.antes;
+  desfazer = null;
+  $('toast').hidden = true;
+  await salvarCats();
+});
+document.addEventListener('click', (e) => { const li = e.target.closest('#lista .tx, #maiores .tx'); if (li) li.classList.toggle('aberta'); });
 $('cats').addEventListener('change', mudarCat);
 $('categorias').addEventListener('change', mudarCat);
 $('categorias').addEventListener('click', (e) => {
@@ -246,12 +269,13 @@ $('cats').addEventListener('click', async (e) => {
   else return;
   await salvarCats();
 });
+$('busca-sem').addEventListener('input', renderCats);
 $('nova-regra').addEventListener('submit', async (e) => {
   e.preventDefault();
   const kw = $('kw').value.trim();
   const cat = $('catnome').value.trim();
   if (!kw || !cat) return;
-  st.regras.push([kw, cat]);
+  st.regras.unshift([kw, cat]); // a regra nova vem primeiro: vale mais que as do padrão
   e.target.reset();
   await salvarCats();
 });
@@ -335,24 +359,29 @@ $('apagar-mes').addEventListener('click', async () => {
 // ---- Importar extrato, navegação ----
 async function importar(arquivos) {
   const avisos = [];
-  let todas = st.txs;
+  let todas = st.txs, lidas = 0, novas = 0, ok = 0;
   for (const f of arquivos) {
     let texto;
     try {
       texto = /\.pdf$/i.test(f.name) ? await (await import('./pdf.js')).textoDoPdf(await f.arrayBuffer()) : await f.text();
-    } catch { avisos.push(`${f.name}: não consegui ler o PDF (protegido por senha ou danificado?).`); continue; }
+    } catch { avisos.push(`${f.name}: não consegui ler o arquivo (PDF protegido por senha ou danificado?).`); continue; }
     const r = parseExtrato(texto);
-    r.avisos.forEach((a) => avisos.push(`${f.name}: ${a}`));
-    if (r.transacoes.length) {
-      todas = mesclar(todas, r.transacoes);
-      try { await gravar(r.transacoes); } catch { avisos.push(`${f.name}: não consegui salvar neste aparelho; os dados valem só até fechar a página.`); }
-      st.mes = r.mes;
-    }
+    if (r.transacoes.length) r.avisos.forEach((a) => avisos.push(`${f.name}: ${a}`));
+    if (!r.transacoes.length) { avisos.push(`${f.name}: não encontrei a movimentação da conta corrente. Esse arquivo é um extrato consolidado do Santander (PDF, .md ou .txt)?`); continue; }
+    ok++;
+    const antes = todas.length;
+    todas = mesclar(todas, r.transacoes);
+    lidas += r.transacoes.length; novas += todas.length - antes;
+    try { await gravar(r.transacoes); } catch { avisos.push(`${f.name}: não consegui salvar neste aparelho; os dados valem só até fechar a página.`); }
+    st.mes = r.mes;
   }
   st.txs = todas;
-  $('avisos').innerHTML = avisos.map(aviso).join('');
+  const plural = (n, um, varios) => `${n} ${n === 1 ? um : varios}`;
+  const resumo = ok ? `<p class="info" role="status"><span aria-hidden="true">✓</span> ${plural(ok, 'arquivo lido', 'arquivos lidos')} · ${plural(novas, 'lançamento novo', 'lançamentos novos')} · ${plural(lidas - novas, 'duplicado', 'duplicados')} (já estavam salvos).</p>` : '';
+  $('avisos').innerHTML = resumo + avisos.map(aviso).join('');
   st.aba = 'painel';
   render();
+  window.scrollTo(0, 0);
 }
 
 $('arquivo').addEventListener('change', async (e) => { await importar([...e.target.files]); e.target.value = ''; });
@@ -360,7 +389,7 @@ $('mes').addEventListener('change', (e) => { st.mes = e.target.value; render(); 
 $('busca').addEventListener('input', (e) => { st.busca = e.target.value; renderLista(); });
 $('filtro').addEventListener('change', (e) => { st.filtro = e.target.value; renderLista(); });
 document.querySelector('.abas').addEventListener('click', (e) => {
-  if (e.target.dataset.aba) { st.aba = e.target.dataset.aba; mostrar(); }
+  if (e.target.dataset.aba) { st.aba = e.target.dataset.aba; mostrar(); window.scrollTo(0, 0); }
 });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // só guarda os arquivos do app
@@ -369,7 +398,12 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
   try {
     st.txs = await lerTodas();
     st.regras = (await lerConfig('regras')) ?? st.regras;
-    st.memo = (await lerConfig('memo')) ?? {};
+    const m2 = renormalizarMemo((await lerConfig('memo')) ?? {}); // nomes antigos passam pela regra nova de agrupamento
+    st.memo = m2;
+    const p = mesclarPadrao(st.regras, (await lerConfig('padraoVistos')) ?? []); // regras padrão novas entram sem apagar as suas
+    if (p.regras.length !== st.regras.length) { st.regras = p.regras; await gravarConfig('regras', st.regras); }
+    await gravarConfig('padraoVistos', p.vistos);
+    await gravarConfig('memo', st.memo);
     const m = await lerConfig('mes');
     if (m) st.mesCfg = { ...D.MES_PADRAO, ...m, ajustes: { ...m.ajustes } };
     catDe = criarCategorizador(st.regras, st.memo);

@@ -118,10 +118,11 @@ export function mediaPorCategoria(txs, mes, catDe, parc, comFatura = false) {
 }
 
 // Frase curta do topo do Painel. `anterior` = gastos do mês anterior (ou null); `maior` = {categoria, total} (ou null).
-export function fraseResumo(gastos, anterior, maior, fmt) {
+export function fraseResumo(gastos, anterior, maior, fmt, semPct = 0) {
   if (!gastos) return 'Nenhum gasto neste mês.';
   const dif = anterior == null ? '' : gastos === anterior ? ', igual ao mês anterior' : `, ${fmt(Math.abs(gastos - anterior))} ${gastos > anterior ? 'a mais' : 'a menos'} que no mês anterior`;
-  return `Você gastou ${fmt(gastos)}${dif}.${maior ? ` O maior grupo foi ${maior.categoria} (${fmt(maior.total)}).` : ''}`;
+  const partes = [maior && `Maior classificado: ${maior.categoria} (${fmt(maior.total)})`, semPct && `${semPct}% ainda sem categoria`].filter(Boolean);
+  return `Você gastou ${fmt(gastos)}${dif}.${partes.length ? ` ${partes.join('; ')}.` : ''}`;
 }
 
 // ---- Saldo ao longo do mês financeiro (linha): começa em 0 no dia em que o mês abre e soma entradas e saídas ----

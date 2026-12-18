@@ -55,7 +55,8 @@ test('comparações: mês de comparação, variação, média e frase (fictício
   assert.equal(D.mediaPorCategoria(t, '2026-04', catDe, new Set()).get('Mercado'), 200); // (100+200+300)/3
   assert.equal(D.mediaPorCategoria(t, '2026-02', catDe, new Set()).size, 0, 'só 1 mês antes: sem média');
   const f = (c) => `R$${c / 100}`;
-  assert.equal(D.fraseResumo(300, 200, { categoria: 'Mercado', total: 300 }, f), 'Você gastou R$3, R$1 a mais que no mês anterior. O maior grupo foi Mercado (R$3).');
+  assert.equal(D.fraseResumo(300, 200, { categoria: 'Mercado', total: 300 }, f), 'Você gastou R$3, R$1 a mais que no mês anterior. Maior classificado: Mercado (R$3).');
+  assert.equal(D.fraseResumo(300, null, { categoria: 'Mercado', total: 100 }, f, 46), 'Você gastou R$3. Maior classificado: Mercado (R$1); 46% ainda sem categoria.');
   assert.equal(D.fraseResumo(0, null, null, f), 'Nenhum gasto neste mês.');
 });
 
