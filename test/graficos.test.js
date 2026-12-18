@@ -59,3 +59,14 @@ test('serieMensal: com mais de 6 categorias, o resto vira "Outras"', () => {
   assert.ok(s.categorias.some((c) => c.nome === 'Outras' && c.classe === 'neutro2'));
   assert.equal(s.categorias.filter((c) => /^s\d$/.test(c.classe)).length, 6);
 });
+
+test('graficoLinha: uma linha por mês, parte negativa em cor própria, sem NaN', async () => {
+  const { graficoLinha } = await import('../src/graficos.js');
+  const { saldoNoMes } = await import('../src/dash.js');
+  const tx = (mes, data, valor) => ({ id: data + valor, mes, data, tipo: 'PIX ENVIADO', descricao: 'PIX', favorecido: 'X', doc: '1', valor });
+  const L = saldoNoMes([tx('2026-02', '2026-01-30', 1000), tx('2026-02', '2026-02-02', -1500), tx('2026-03', '2026-02-27', 500)]);
+  const svg = graficoLinha({ ...L, sel: 0, rotulos: ['fev/26', 'mar/26'] });
+  assert.equal((svg.match(/<polyline class="ln s1"/g) || []).length, 2);
+  assert.equal((svg.match(/<polyline class="ln negativo"/g) || []).length, 2);
+  semNaN(svg);
+});

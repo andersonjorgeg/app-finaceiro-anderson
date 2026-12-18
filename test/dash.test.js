@@ -68,3 +68,15 @@ test('gastosPorCategoria com fatura cria "Cartão de crédito" (fictício)', () 
   assert.deepEqual(D.gastosPorCategoria(t, '2026-01', catDe), [{ categoria: 'Mercado', total: 1000 }]);
   assert.deepEqual(D.gastosPorCategoria(t, '2026-01', catDe, true), [{ categoria: D.CARTAO, total: 4000 }, { categoria: 'Mercado', total: 1000 }]);
 });
+
+test('saldoNoMes: cada mês recomeça em 0 e acumula por dia (fictício)', () => {
+  const tx = (mes, data, valor) => ({ id: data + valor, mes, data, tipo: 'PIX ENVIADO', descricao: 'PIX', favorecido: 'X', doc: '1', valor });
+  const L = D.saldoNoMes([tx('2026-02', '2026-01-30', 1000), tx('2026-02', '2026-02-02', -400), tx('2026-03', '2026-02-27', 500)]);
+  assert.equal(L.segmentos.length, 2);
+  assert.deepEqual(L.segmentos[0].pontos.map((p) => p.saldo), [0, 1000, 600]);
+  assert.deepEqual(L.segmentos[1].pontos.map((p) => p.saldo), [0, 500]);
+  const dia = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - Date.parse(`${L.t0}T00:00:00Z`)) / 864e5);
+  assert.equal(L.porDia[dia('2026-02-01')].saldo, 1000, 'dia sem lançamento repete o anterior');
+  assert.equal(L.porDia[dia('2026-02-02')].saldo, 600);
+  assert.equal(D.saldoNoMes([]).segmentos.length, 0);
+});

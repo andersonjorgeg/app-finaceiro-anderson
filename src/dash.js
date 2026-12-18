@@ -123,3 +123,31 @@ export function fraseResumo(gastos, anterior, maior, fmt) {
   const dif = anterior == null ? '' : gastos === anterior ? ', igual ao mês anterior' : `, ${fmt(Math.abs(gastos - anterior))} ${gastos > anterior ? 'a mais' : 'a menos'} que no mês anterior`;
   return `Você gastou ${fmt(gastos)}${dif}.${maior ? ` O maior grupo foi ${maior.categoria} (${fmt(maior.total)}).` : ''}`;
 }
+
+// ---- Saldo ao longo do mês financeiro (linha): começa em 0 no dia em que o mês abre e soma entradas e saídas ----
+// Retorna { t0 (ISO do dia 0), dias, segmentos: [{ mes, pontos: [{ dia, saldo }] }], porDia: [{ mes, saldo } | null] }
+export function saldoNoMes(txs, n = 12) {
+  const meses = listaMeses(txs).slice(-n);
+  const dias = new Map(meses.map((m) => [m, new Map()]));
+  for (const t of txs) if (dias.has(mesDe(t))) dias.get(mesDe(t)).set(t.data, (dias.get(mesDe(t)).get(t.data) || 0) + t.valor);
+  const primeira = meses.flatMap((m) => [...dias.get(m).keys()]).sort()[0];
+  if (!primeira) return { t0: null, dias: 0, segmentos: [], porDia: [] };
+  const t0 = Date.parse(`${primeira}T00:00:00Z`) - 864e5; // um dia antes: o ponto zero do primeiro mês
+  const idx = (iso) => Math.round((Date.parse(`${iso}T00:00:00Z`) - t0) / 864e5);
+  const segmentos = [];
+  const porDia = [];
+  for (const mes of meses) {
+    const ordem = [...dias.get(mes)].sort(([a], [b]) => (a < b ? -1 : 1));
+    let acc = 0;
+    const pontos = [{ dia: idx(ordem[0][0]) - 1, saldo: 0 }];
+    for (const [data, v] of ordem) { acc += v; pontos.push({ dia: idx(data), saldo: acc }); }
+    segmentos.push({ mes, pontos });
+    // saldo de cada dia do mês (dias sem lançamento repetem o anterior)
+    let k = 0;
+    for (let d = pontos[0].dia; d <= pontos.at(-1).dia; d++) {
+      while (k + 1 < pontos.length && pontos[k + 1].dia <= d) k++;
+      porDia[d] = { mes, saldo: pontos[k].saldo };
+    }
+  }
+  return { t0: new Date(t0).toISOString().slice(0, 10), dias: Math.max(...segmentos.map((s) => s.pontos.at(-1).dia)) + 1, segmentos, porDia: Array.from(porDia, (x) => x ?? null) };
+}

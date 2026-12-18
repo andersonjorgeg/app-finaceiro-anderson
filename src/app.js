@@ -1,7 +1,7 @@
 import { parseExtrato, mesclar } from './parser.js';
 import { criarCategorizador, chaveFav, REGRAS_PADRAO, SEM } from './categorias.js';
 import * as D from './dash.js';
-import { graficoColunas } from './graficos.js';
+import { graficoColunas, graficoLinha } from './graficos.js';
 import { exportar, lerBackup } from './backup.js';
 import { lerTodas, gravar, apagar, lerConfig, gravarConfig } from './store.js';
 
@@ -29,6 +29,15 @@ const pilula = (atual, antes, subirEhBom, curta = false) => {
 };
 const rotuloCat = (t) => (D.ehFatura(t) ? 'Fatura do cartão' : t.valor > 0 ? 'Entrada' : catDe(t));
 
+// Abre os gráficos com o mês escolhido no meio. Só dá para medir com a aba visível, então roda de novo ao trocar de aba.
+function centrar(antes) {
+  document.querySelectorAll('#graficos .rolagem').forEach((r, i) => {
+    if (r.dataset.ok || !r.clientWidth) return;
+    r.dataset.ok = '1';
+    r.scrollLeft = antes?.[i] ?? Math.max(0, Number(r.dataset.centro) - r.clientWidth / 2);
+  });
+}
+
 function mostrar() {
   const vazio = !st.txs.length;
   $('vazio').hidden = !(vazio && st.aba === 'painel');
@@ -38,6 +47,7 @@ function mostrar() {
   $('cats').hidden = st.aba !== 'cats';
   $('dados').hidden = st.aba !== 'dados';
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.aba === st.aba)));
+  centrar();
 }
 
 const rotMes = (m) => `${nomeMes(m)}${st.parc.has(m) ? ' (parcial)' : ''}`;
@@ -129,27 +139,55 @@ function renderGraficos() {
   if (!st.txs.length) { box.innerHTML = ''; return; }
   const s = D.serieMensal(st.vis, catDe);
   const sel = s.meses.indexOf(st.mes);
-  const rotulos = s.meses.map((m) => (s.meses.length > 6 ? NOMES[+m.slice(5) - 1].slice(0, 3) : curto(m)) + (st.parc.has(m) ? '*' : ''));
+  const rotulos = s.meses.map((m) => curto(m) + (st.parc.has(m) ? '*' : ''));
+  const parcial = s.meses.map((m) => st.parc.has(m));
+  const antes = box.offsetParent ? [...box.querySelectorAll('.rolagem')].map((r) => r.scrollLeft) : undefined; // aba escondida: posição não vale
   const cartao = (titulo, series, { empilhado = false, descricao, extra = '', legenda = series }) => {
     const i = Math.max(sel, 0);
     const dica = series.filter((x) => x.valores[i]).map((x) => `${x.nome} ${R(x.valores[i])}`).join(' · ') || 'Sem valores neste mês';
     return `<section class="card"><h2>${titulo}</h2>
       <p class="legenda">${legenda.map((x) => `<span class="chave ${x.classe}"></span>${esc(x.nome)}`).join(' ')}</p>
-      ${graficoColunas({ rotulos, meses: s.meses, series, empilhado, sel, descricao })}
+      ${graficoColunas({ rotulos, meses: s.meses, series, empilhado, sel, descricao, parcial })}
       <p class="dica" aria-live="polite"><b>${esc(rotMes(s.meses[i]))}:</b> ${esc(dica)}</p>${extra}</section>`;
+  };
+  const cartaoLinha = () => {
+    const L = D.saldoNoMes(st.vis);
+    const nomes = L.segmentos.map((sg) => curto(sg.mes) + (st.parc.has(sg.mes) ? '*' : ''));
+    const menor = (sg) => Math.min(...sg.pontos.map((p) => p.saldo));
+    return `<section class="card"><h2>Saldo ao longo do mês</h2>
+      <p class="legenda"><span class="chave s1"></span>Sobrou <span class="chave negativo"></span>Faltou</p>
+      ${graficoLinha({ ...L, sel: L.segmentos.findIndex((sg) => sg.mes === st.mes), rotulos: nomes, descricao: 'Saldo acumulado dia a dia dentro de cada mês' })}
+      <p class="dica" id="dica-linha" aria-live="polite">Cada mês começa em R$ 0 no dia em que abre. Toque no gráfico para ver o saldo de um dia.</p>
+      ${tabela(['Mês', 'Menor saldo', 'Saldo final'], L.segmentos.map((sg) => [rotMes(sg.mes), R(menor(sg)), R(sg.pontos.at(-1).saldo)]))}</section>`;
   };
   const lin = (...cols) => s.meses.map((m, i) => [rotMes(m), ...cols.map((c) => R(c[i]))]);
   box.innerHTML =
     cartao('Entradas e gastos', [{ nome: 'Entradas', classe: 's1', valores: s.entradas }, { nome: 'Gastos (com fatura)', classe: 's2', valores: s.gastos }],
       { descricao: 'Entradas e gastos por mês', extra: tabela(['Mês', 'Entradas', 'Gastos'], lin(s.entradas, s.gastos)) }) +
+    cartaoLinha() +
     cartao('Saldo do mês', [{ nome: 'Saldo', classe: 's1', classeNeg: 'negativo', valores: s.saldo }],
       { legenda: [{ nome: 'Sobrou', classe: 's1' }, { nome: 'Faltou', classe: 'negativo' }], descricao: 'Saldo (entradas menos saídas) por mês', extra: tabela(['Mês', 'Saldo'], lin(s.saldo)) }) +
     cartao('Gastos por categoria', s.categorias,
       { empilhado: true, descricao: 'Gastos por categoria, por mês', extra: tabela(['Mês', ...s.categorias.map((c) => c.nome)], s.meses.map((m, i) => [rotMes(m), ...s.categorias.map((c) => R(c.valores[i]))])) }) +
     cartao('▲ Juros + IOF', [{ nome: 'Juros + IOF', classe: 'alerta', valores: s.jurosIof }],
       { descricao: 'Juros e IOF por mês', extra: tabela(['Mês', 'Juros + IOF'], lin(s.jurosIof)) }) +
-    (s.meses.some((m) => st.parc.has(m)) ? '<p class="nota">* mês incompleto: falta o extrato do mês vizinho.</p>' : '');
+    (s.meses.some((m) => st.parc.has(m)) ? '<p class="nota">* mês incompleto (mais claro): falta o extrato do mês vizinho. Arraste para o lado para ver os outros meses.</p>' : '');
+  centrar(antes);
 }
+$('graficos').addEventListener('click', (e) => {
+  const svg = e.target.closest('svg.linha');
+  if (!svg) return;
+  const i = Math.floor((e.clientX - svg.getBoundingClientRect().left) / Number(svg.dataset.dia));
+  const v = svg.dataset.v.split(',')[i];
+  if (!v) return;
+  const [mes, saldo] = v.split(':');
+  const dia = new Date(Date.parse(`${svg.dataset.t0}T00:00:00Z`) + i * 864e5).toISOString().slice(0, 10);
+  $('dica-linha').innerHTML = `<b>${dm(dia)} (${esc(rotMes(mes))}):</b> saldo do mês até aqui ${esc(R(Number(saldo)))}`;
+});
+$('graficos').addEventListener('scroll', (e) => {
+  if (!e.target.classList?.contains('rolagem') || e.target.classList.contains('lin')) return;
+  document.querySelectorAll('#graficos .rolagem:not(.lin)').forEach((r) => { if (r !== e.target) r.scrollLeft = e.target.scrollLeft; });
+}, true);
 $('graficos').addEventListener('click', (e) => {
   const mes = e.target.dataset?.mes;
   if (mes) { st.mes = mes; render(); }

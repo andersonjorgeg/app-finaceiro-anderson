@@ -68,7 +68,7 @@ body { padding-bottom: 72px; }
 .s1 { --c: var(--s1); } .s2 { --c: var(--s2); } .s3 { --c: var(--s3); } .s4 { --c: var(--s4); } .s5 { --c: var(--s5); } .s6 { --c: var(--s6); }
 .neutro { --c: var(--neutro); } .neutro2 { --c: var(--neutro2); } .negativo { --c: var(--neg); } .alerta { --c: var(--crit); }
 .chave { background: var(--c, var(--s1)); }
-.graf { width: 100%; height: auto; display: block; }
+.graf { display: block; }
 .graf .b { fill: var(--c); } .graf .seg { stroke: var(--card); stroke-width: 2; }
 .graf .grade { stroke: var(--linha); stroke-width: 1; } .graf .zero { stroke: var(--suave); stroke-width: 1; }
 .graf .eixo { fill: var(--suave); font: 10px system-ui, sans-serif; }
@@ -111,3 +111,15 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .trilho i { border-radius: 4px; }
 .trilho .med { position: absolute; top: -3px; bottom: -3px; width: 0; border-left: 2px dashed var(--tinta); opacity: .7; }
 .mini.largo { grid-column: 1 / -1; }
+
+/* gráficos de colunas: eixo fixo à esquerda, colunas rolam para o lado */
+.grafbox { display: flex; }
+.grafbox .graf { width: auto; max-width: none; flex: none; }
+.rolagem { flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: thin; -webkit-overflow-scrolling: touch; }
+.graf .val { fill: var(--tinta); font: 600 9px system-ui, sans-serif; }
+.graf .eixo.forte { fill: var(--tinta); font-weight: 700; }
+.graf .parc { opacity: .5; }
+.graf .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.graf .ln.s1 { stroke: var(--s1); } .graf .ln.negativo { stroke: var(--neg); }
+.graf .pt.s1 { fill: var(--s1); } .graf .pt.negativo { fill: var(--neg); }
+.graf .faixa { fill: var(--linha); opacity: .3; }
