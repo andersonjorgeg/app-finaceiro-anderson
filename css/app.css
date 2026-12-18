@@ -89,4 +89,5 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .barras details[open] summary .lin span::before { content: '▾ '; }
 .barras .itens { list-style: none; margin: 8px 0 0; padding: 0; }
 .barras .itens li { margin-bottom: 6px; }
-.barras .itens select { max-width: 48%; }
+.barras .itens li { grid-template-columns: minmax(0, 1fr); }
+.barras .itens select { max-width: none; width: 100%; }
