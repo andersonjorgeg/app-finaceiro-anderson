@@ -1,22 +1,22 @@
 :root {
   color-scheme: light;
   --pagina: #f3eee4; --card: #fff; --tinta: #1b1915; --suave: #6b665c; --linha: #e6dfd0;
-  --s1: #257de0; --s2: #f47230; --neutro: #b9b3a6; --ok: #006c10; --crit: #c42a2b;
+  --s1: #257de0; --s2: #f47230; --s3: #00b894; --s4: #f2a600; --s5: #ee7fac; --s6: #008a17; --neg: #ec4647; --neutro: #b9b3a6; --neutro2: #dcd5c6; --ok: #006c10; --crit: #c42a2b;
   --serif: ui-serif, Georgia, "Times New Roman", serif;
 }
 @media (prefers-color-scheme: dark) {
   :root { color-scheme: dark; --pagina: #0f0e0c; --card: #191919; --tinta: #efece6; --suave: #9c9c9c;
-    --linha: #2c2a26; --s1: #338ced; --s2: #e76624; --neutro: #55514a; --ok: #5fd16f; --crit: #ff6b6c; }
+    --linha: #2c2a26; --s1: #338ced; --s2: #e76624; --s3: #00a888; --s4: #d28e05; --s5: #e24d8b; --s6: #0aac23; --neg: #eb6263; --neutro: #55514a; --neutro2: #3a3733; --ok: #5fd16f; --crit: #ff6b6c; }
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--pagina); color: var(--tinta); font: 16px/1.4 system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 .topo { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; align-items: center; padding: 12px 16px; background: var(--pagina); border-bottom: 1px solid var(--linha); }
-h1 { margin: 0 auto 0 0; font: italic 700 1.4rem var(--serif); letter-spacing: -.02em; }
+h1 { margin: 0 auto 0 0; white-space: nowrap; font: italic 700 1.4rem var(--serif); letter-spacing: -.02em; }
 h2 { margin: 0 0 12px; font: 600 .8rem system-ui; text-transform: uppercase; letter-spacing: .08em; color: var(--suave); }
 main { max-width: 640px; margin: 0 auto; padding: 16px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 #painel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .card { background: var(--card); border: 1px solid var(--linha); border-radius: 18px; padding: 16px; }
-select, input[type=search], input[type=text], .botao { font: inherit; color: var(--tinta); background: var(--card); border: 1px solid var(--linha); border-radius: 999px; padding: 8px 14px; }
+select, input[type=search], input[type=text], input[type=number], input[type=date], .botao { font: inherit; color: var(--tinta); background: var(--card); border: 1px solid var(--linha); border-radius: 999px; padding: 8px 14px; }
 button.botao, .botao { background: var(--tinta); color: var(--pagina); border-color: var(--tinta); font-weight: 600; cursor: pointer; }
 .rotulo { margin: 0; font-size: .8rem; color: var(--suave); }
 .grande { margin: 2px 0 12px; font: 700 2.4rem/1.1 var(--serif); letter-spacing: -.02em; }
@@ -58,4 +58,26 @@ body { padding-bottom: 72px; }
 .abas button { flex: 1; padding: 16px 0; font: inherit; background: none; border: 0; color: var(--suave); cursor: pointer; }
 .abas [aria-current=true] { color: var(--tinta); font-weight: 700; box-shadow: inset 0 3px 0 var(--s1); }
 #cats, #dados { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.check { display: flex; gap: 10px; align-items: flex-start; }
+.campo { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 12px 0 4px; }
+.campo input { width: 5rem; }
+.ajuste { display: flex; gap: 6px; align-items: center; }
+.ajuste .botao { padding: 6px 10px; font-size: .8rem; }
+#mes { flex: 1; min-width: 0; }
+/* gráficos */
+.s1 { --c: var(--s1); } .s2 { --c: var(--s2); } .s3 { --c: var(--s3); } .s4 { --c: var(--s4); } .s5 { --c: var(--s5); } .s6 { --c: var(--s6); }
+.neutro { --c: var(--neutro); } .neutro2 { --c: var(--neutro2); } .negativo { --c: var(--neg); } .alerta { --c: var(--crit); }
+.chave { background: var(--c, var(--s1)); }
+.graf { width: 100%; height: auto; display: block; }
+.graf .b { fill: var(--c); } .graf .seg { stroke: var(--card); stroke-width: 2; }
+.graf .grade { stroke: var(--linha); stroke-width: 1; } .graf .zero { stroke: var(--suave); stroke-width: 1; }
+.graf .eixo { fill: var(--suave); font: 10px system-ui, sans-serif; }
+.graf .sel { fill: var(--linha); opacity: .55; } .graf .hit { fill: transparent; cursor: pointer; }
+.dica { margin: 8px 0 0; font-size: .9rem; }
+.legenda { line-height: 1.8; }
+details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color: var(--suave); }
+.tabela { overflow-x: auto; }
+.tabela table { border-collapse: collapse; width: 100%; white-space: nowrap; }
+.tabela th, .tabela td { padding: 4px 8px; text-align: right; border-top: 1px solid var(--linha); }
+.tabela th:first-child, .tabela td:first-child { text-align: left; }
 [hidden] { display: none !important; }

@@ -2,7 +2,7 @@
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const str = (x) => typeof x === 'string';
 
-export const exportar = (transacoes, regras, memo) => JSON.stringify({ versao: 1, transacoes, regras, memo });
+export const exportar = (transacoes, regras, memo, inicio) => JSON.stringify({ versao: 1, transacoes, regras, memo, inicio });
 
 export function lerBackup(texto) {
   let d;
@@ -14,5 +14,10 @@ export function lerBackup(texto) {
   if (!d.transacoes.every(tx)) throw new Error('Backup com transações inválidas.');
   if (!d.regras.every((r) => Array.isArray(r) && r.length === 2 && r.every(str))) throw new Error('Backup com regras inválidas.');
   if (!Object.values(d.memo).every(str)) throw new Error('Backup com categorias memorizadas inválidas.');
+  const i = d.inicio;
+  if (i !== undefined && !(typeof i.ativo === 'boolean' && Number.isInteger(i.reserva) && i.reserva >= 25 && i.reserva <= 31
+    && i.ajustes && typeof i.ajustes === 'object' && Object.values(i.ajustes).every((v) => str(v) && ISO.test(v)))) {
+    throw new Error('Backup com início de mês inválido.');
+  }
   return d;
 }

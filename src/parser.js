@@ -59,6 +59,7 @@ export function parseExtrato(texto) {
     const resto = b.desc.slice(tipo.length).trim();
     let favorecido = b.detalhe[0] || '', dataCompra;
     if (tipo.startsWith('PIX')) favorecido = resto || favorecido;
+    if (/^\d{2}\/\d{2}( \d{2}:\d{2})?$/.test(favorecido)) favorecido = ''; // saque: a linha 2 é só data/hora
     if (SEM_FAVORECIDO.includes(tipo)) favorecido = ''; // a linha 2 é só detalhe (período, CNPJ, cartão)
     const c = tipo.startsWith('DEBITO VISA') && favorecido.match(/^(\d{2}\/\d{2})\s+(.*)$/);
     if (c) { dataCompra = iso(c[1], ref); favorecido = c[2]; }

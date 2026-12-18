@@ -17,6 +17,12 @@ Dados financeiros e pessoais nunca saem do celular.
 - `src/pdf.js`: texto do PDF com o pdf.js em `vendor/pdfjs` (6.5.438, Apache-2.0, sem Worker para ficar sob a CSP).
 - `src/categorias.js`, `src/dash.js`, `src/backup.js`, `src/store.js`, `src/app.js`: categorias, contas do painel, backup, IndexedDB e tela.
 
+## Mês financeiro (começa no salário)
+Quem recebe no fim do mês usa esse salário para pagar o mês seguinte. Por isso o mês do app começa no dia do salário e leva o nome do mês seguinte: o salário de 30/01 abre "fevereiro" (30/01 a 27/02).
+- O início é o primeiro "LIQUIDO DE VENCIMENTO" a partir do dia 25. Sem ele, vale o dia de reserva (padrão 30). Em Dados → Início do mês dá para trocar a data de cada mês (útil se o líquido for PL, férias ou 13º) ou desligar a regra.
+- Mês financeiro sem o extrato vizinho aparece como "(parcial)", por exemplo janeiro precisa do extrato de dezembro (a partir do dia do salário).
+- O extrato continua sendo guardado por data do calendário. A regra só decide em que mês cada transação aparece (`atribuirMes` em `src/dash.js`).
+
 ## Testes
 ```
 npm test                                   # unitários e varredura de privacidade (Node 22+, sem dependências)

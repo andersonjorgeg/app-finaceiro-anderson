@@ -1,6 +1,7 @@
 import { parseExtrato, mesclar } from './parser.js';
 import { criarCategorizador, REGRAS_PADRAO, SEM } from './categorias.js';
 import * as D from './dash.js';
+import { graficoColunas } from './graficos.js';
 import { exportar, lerBackup } from './backup.js';
 import { lerTodas, gravar, apagar, lerConfig, gravarConfig } from './store.js';
 
@@ -13,7 +14,7 @@ const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 const $ = (id) => document.getElementById(id);
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const aviso = (texto) => `<p class="aviso"><span aria-hidden="true">⚠</span> ${esc(texto)}</p>`;
-const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {} };
+const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
 let catDe = criarCategorizador();
 
 // Larguras via CSSOM (a CSP proíbe style="" no HTML).
@@ -26,22 +27,31 @@ function mostrar() {
   $('vazio').hidden = !(vazio && st.aba === 'painel');
   $('painel').hidden = vazio || st.aba !== 'painel';
   $('mes').hidden = vazio || st.aba === 'cats';
+  $('graficos').hidden = vazio || st.aba !== 'graficos';
   $('cats').hidden = st.aba !== 'cats';
   $('dados').hidden = st.aba !== 'dados';
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.aba === st.aba)));
 }
 
+const rotMes = (m) => `${nomeMes(m)}${st.parc.has(m) ? ' (parcial)' : ''}`;
+
 function render() {
-  const meses = D.listaMeses(st.txs);
-  if (!meses.includes(st.mes)) st.mes = meses.at(-1) ?? null;
+  st.vis = D.atribuirMes(st.txs, st.mesCfg); // cópias com o mês financeiro (começa no salário)
+  st.parc = D.parciais(st.txs, st.mesCfg);
+  const meses = D.listaMeses(st.vis);
+  const ultimoExtrato = st.txs.map((t) => t.data.slice(0, 7)).sort().at(-1);
+  if (!meses.includes(st.mes)) st.mes = meses.includes(ultimoExtrato) ? ultimoExtrato : meses.at(-1) ?? null;
   mostrar();
   renderCats();
   renderDados();
+  renderGraficos();
   if (!st.txs.length) return;
-  $('mes').innerHTML = [...meses].reverse().map((m) => `<option value="${m}">${nomeMes(m)}</option>`).join('');
+  $('mes').innerHTML = [...meses].reverse().map((m) => `<option value="${m}">${esc(rotMes(m))}</option>`).join('');
   $('mes').value = st.mes;
 
-  const r = D.resumo(st.txs, st.mes);
+  const pr = st.mesCfg.ativo ? D.periodo(st.txs, st.mesCfg, st.mes) : null;
+  $('periodo').textContent = pr ? `Período: ${dm(pr.de)} a ${dm(pr.ate)}${st.parc.has(st.mes) ? ' · parcial: falta o extrato do mês vizinho' : ''}` : '';
+  const r = D.resumo(st.vis, st.mes);
   $('saldo').textContent = R(r.saldo);
   $('saldo').className = `grande ${r.saldo < 0 ? 'neg' : 'pos'}`;
   $('entradas').textContent = R(r.entradas);
@@ -52,20 +62,20 @@ function render() {
     <p class="grande crit">${R(r.jurosIof)}</p>
     <p class="nota">${r.jurosIof ? 'pagos ao banco por usar o limite da conta' : 'nada pago por uso do limite neste mês'}</p>`;
 
-  const cats = D.gastosPorCategoria(st.txs, st.mes, catDe);
+  const cats = D.gastosPorCategoria(st.vis, st.mes, catDe);
   const maxC = cats[0]?.total || 0;
   $('categorias').innerHTML = cats.map((c) => `<li><div class="lin"><span>${esc(c.categoria)}</span><b>${R(c.total)}</b></div>${barra(c.total, maxC, c.categoria === SEM ? 'neutro' : 'c1')}</li>`).join('');
   $('fatura-fora').textContent = r.fatura ? `Pagamento de fatura (${R(r.fatura)}) fica fora das categorias.` : '';
 
-  const comp = D.comparacaoMensal(st.txs);
+  const comp = D.comparacaoMensal(st.vis);
   const maxM = Math.max(...comp.flatMap((x) => [x.entradas, x.gastos]), 1);
   $('meses').innerHTML = comp.map((x) => `<li><div class="lin"><span>${nomeMes(x.mes)}</span></div>
     <div class="lin pequeno"><span>${R(x.entradas)}</span></div>${barra(x.entradas, maxM, 'c1')}
     <div class="lin pequeno"><span>${R(x.gastos)}</span></div>${barra(x.gastos, maxM, 'c2')}</li>`).join('');
 
-  $('maiores').innerHTML = D.maioresGastos(st.txs, st.mes).map(linha).join('');
+  $('maiores').innerHTML = D.maioresGastos(st.vis, st.mes).map(linha).join('');
 
-  const opcoes = ['Entradas', 'Saídas', ...new Set(D.doMes(st.txs, st.mes).map(rotuloCat))];
+  const opcoes = ['Entradas', 'Saídas', ...new Set(D.doMes(st.vis, st.mes).map(rotuloCat))];
   $('filtro').innerHTML = `<option value="">Todas</option>${opcoes.map((o) => `<option>${esc(o)}</option>`).join('')}`;
   $('filtro').value = opcoes.includes(st.filtro) ? st.filtro : '';
   st.filtro = $('filtro').value;
@@ -83,12 +93,47 @@ function linha(t) {
 function renderLista() {
   const q = norm(st.busca);
   const f = st.filtro;
-  const itens = D.doMes(st.txs, st.mes).filter((t) =>
+  const itens = D.doMes(st.vis, st.mes).filter((t) =>
     (!q || norm(`${t.favorecido} ${t.descricao}`).includes(q)) &&
     (!f || (f === 'Entradas' ? t.valor > 0 : f === 'Saídas' ? t.valor < 0 : rotuloCat(t) === f)))
     .sort((a, b) => b.data.localeCompare(a.data) || a.id.localeCompare(b.id)); // mesma ordem antes e depois de recarregar
   $('lista').innerHTML = itens.map(linha).join('') || '<li class="nota">Nada encontrado.</li>';
 }
+
+// ---- Dashboard: gráficos mês a mês ----
+const curto = (m) => `${NOMES[+m.slice(5) - 1].slice(0, 3)}/${m.slice(2, 4)}`;
+const tabela = (cab, linhas) => `<details><summary>Ver como tabela</summary><div class="tabela"><table><thead><tr>${cab.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map((l) => `<tr>${l.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+
+function renderGraficos() {
+  const box = $('graficos');
+  if (!st.txs.length) { box.innerHTML = ''; return; }
+  const s = D.serieMensal(st.vis, catDe);
+  const sel = s.meses.indexOf(st.mes);
+  const rotulos = s.meses.map((m) => (s.meses.length > 6 ? NOMES[+m.slice(5) - 1].slice(0, 3) : curto(m)) + (st.parc.has(m) ? '*' : ''));
+  const cartao = (titulo, series, { empilhado = false, descricao, extra = '', legenda = series }) => {
+    const i = Math.max(sel, 0);
+    const dica = series.filter((x) => x.valores[i]).map((x) => `${x.nome} ${R(x.valores[i])}`).join(' · ') || 'Sem valores neste mês';
+    return `<section class="card"><h2>${titulo}</h2>
+      <p class="legenda">${legenda.map((x) => `<span class="chave ${x.classe}"></span>${esc(x.nome)}`).join(' ')}</p>
+      ${graficoColunas({ rotulos, meses: s.meses, series, empilhado, sel, descricao })}
+      <p class="dica" aria-live="polite"><b>${esc(rotMes(s.meses[i]))}:</b> ${esc(dica)}</p>${extra}</section>`;
+  };
+  const lin = (...cols) => s.meses.map((m, i) => [rotMes(m), ...cols.map((c) => R(c[i]))]);
+  box.innerHTML =
+    cartao('Entradas e gastos', [{ nome: 'Entradas', classe: 's1', valores: s.entradas }, { nome: 'Gastos (sem fatura)', classe: 's2', valores: s.gastos }],
+      { descricao: 'Entradas e gastos por mês', extra: tabela(['Mês', 'Entradas', 'Gastos'], lin(s.entradas, s.gastos)) }) +
+    cartao('Saldo do mês', [{ nome: 'Saldo', classe: 's1', classeNeg: 'negativo', valores: s.saldo }],
+      { legenda: [{ nome: 'Sobrou', classe: 's1' }, { nome: 'Faltou', classe: 'negativo' }], descricao: 'Saldo (entradas menos saídas) por mês', extra: tabela(['Mês', 'Saldo'], lin(s.saldo)) }) +
+    cartao('Gastos por categoria', s.categorias,
+      { empilhado: true, descricao: 'Gastos por categoria, por mês', extra: tabela(['Mês', ...s.categorias.map((c) => c.nome)], s.meses.map((m, i) => [rotMes(m), ...s.categorias.map((c) => R(c.valores[i]))])) }) +
+    cartao('▲ Juros + IOF', [{ nome: 'Juros + IOF', classe: 'alerta', valores: s.jurosIof }],
+      { descricao: 'Juros e IOF por mês', extra: tabela(['Mês', 'Juros + IOF'], lin(s.jurosIof)) }) +
+    (s.meses.some((m) => st.parc.has(m)) ? '<p class="nota">* mês incompleto: falta o extrato do mês vizinho.</p>' : '');
+}
+$('graficos').addEventListener('click', (e) => {
+  const mes = e.target.dataset?.mes;
+  if (mes) { st.mes = mes; render(); }
+});
 
 // ---- Categorias ----
 const nomesCats = () => [...new Set([...st.regras.map((r) => r[1]), ...Object.values(st.memo)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
@@ -146,15 +191,43 @@ $('nova-regra').addEventListener('submit', async (e) => {
 // ---- Dados: backup e apagar ----
 const msg = (t) => { $('dados-msg').textContent = t; };
 
+const ORIGEM = { salario: 'salário encontrado', reserva: 'dia de reserva (salário não encontrado)', ajuste: 'ajustado por você' };
+
 function renderDados() {
+  const yms = [...new Set(st.txs.map((t) => t.data.slice(0, 7)))].sort().reverse(); // um por extrato importado
   $('dados-resumo').textContent = `${st.txs.length} transações guardadas neste aparelho.`;
-  $('apagar-mes').hidden = !st.mes;
-  if (st.mes) $('apagar-mes').textContent = `Apagar ${nomeMes(st.mes)}`;
+  $('apagar-sel').innerHTML = yms.map((m) => `<option value="${m}">Extrato de ${nomeMes(m)}</option>`).join('');
+  $('apagar-sel').hidden = $('apagar-mes').hidden = !yms.length;
+  $('mes-ativo').checked = st.mesCfg.ativo;
+  $('mes-reserva').value = st.mesCfg.reserva;
+  $('mes-inicios').innerHTML = !st.mesCfg.ativo ? '' : yms.map((ym) => {
+    const i = D.inicioDoMes(st.txs, ym, st.mesCfg);
+    return `<li class="tx2"><span class="desc"><b>Mês de ${esc(nomeMes(D.proximoMes(ym)))} começa em</b><small>${ORIGEM[i.origem]}</small></span>
+      <span class="ajuste"><input type="date" data-ym="${ym}" value="${i.data}" min="${ym}-01" max="${ym}-${String(new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate()).padStart(2, '0')}" aria-label="Início de ${esc(nomeMes(D.proximoMes(ym)))}">
+      ${i.origem === 'ajuste' ? `<button class="botao sec" type="button" data-auto="${ym}">Auto</button>` : ''}</span></li>`;
+  }).join('');
 }
+
+async function salvarMes() {
+  render();
+  try { await gravarConfig('mes', st.mesCfg); } catch { $('avisos').innerHTML = aviso('Não consegui salvar o início do mês neste aparelho.'); }
+}
+$('mes-ativo').addEventListener('change', (e) => { st.mesCfg.ativo = e.target.checked; salvarMes(); });
+$('mes-reserva').addEventListener('change', (e) => { st.mesCfg.reserva = Math.min(31, Math.max(25, parseInt(e.target.value, 10) || 30)); salvarMes(); });
+$('mes-inicios').addEventListener('change', (e) => {
+  const ym = e.target.dataset.ym;
+  if (!ym) return;
+  if (e.target.value.startsWith(ym)) st.mesCfg.ajustes[ym] = e.target.value; else delete st.mesCfg.ajustes[ym];
+  salvarMes();
+});
+$('mes-inicios').addEventListener('click', (e) => {
+  const ym = e.target.dataset.auto;
+  if (ym) { delete st.mesCfg.ajustes[ym]; salvarMes(); }
+});
 
 $('exportar').addEventListener('click', () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([exportar(st.txs, st.regras, st.memo)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([exportar(st.txs, st.regras, st.memo, st.mesCfg)], { type: 'application/json' }));
   a.download = `backup-financeiro-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -171,6 +244,7 @@ $('backup-arq').addEventListener('change', async (e) => {
     const tem = new Set(st.regras.map((r) => r.join('\u0000')));
     st.regras = [...st.regras, ...d.regras.filter((r) => !tem.has(r.join('\u0000')))]; // junta, não apaga regras locais
     st.memo = { ...st.memo, ...d.memo };
+    if (d.inicio) { st.mesCfg = d.inicio; await gravarConfig('mes', st.mesCfg); }
     catDe = criarCategorizador(st.regras, st.memo);
     await gravar(d.transacoes);
     await gravarConfig('regras', st.regras);
@@ -181,11 +255,12 @@ $('backup-arq').addEventListener('change', async (e) => {
 });
 
 $('apagar-mes').addEventListener('click', async () => {
-  const ids = D.doMes(st.txs, st.mes).map((t) => t.id);
-  if (!ids.length || !confirm(`Apagar ${ids.length} transações de ${nomeMes(st.mes)} deste aparelho?`)) return;
+  const ym = $('apagar-sel').value;
+  const ids = st.txs.filter((t) => t.data.startsWith(ym)).map((t) => t.id);
+  if (!ids.length || !confirm(`Apagar as ${ids.length} transações do extrato de ${nomeMes(ym)} deste aparelho?`)) return;
   await apagar(ids);
-  st.txs = st.txs.filter((t) => !t.data.startsWith(st.mes));
-  msg(`${nomeMes(st.mes)} apagado.`);
+  st.txs = st.txs.filter((t) => !t.data.startsWith(ym));
+  msg(`Extrato de ${nomeMes(ym)} apagado.`);
   render();
 });
 
@@ -227,6 +302,8 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     st.txs = await lerTodas();
     st.regras = (await lerConfig('regras')) ?? st.regras;
     st.memo = (await lerConfig('memo')) ?? {};
+    const m = await lerConfig('mes');
+    if (m) st.mesCfg = { ...D.MES_PADRAO, ...m, ajustes: { ...m.ajustes } };
     catDe = criarCategorizador(st.regras, st.memo);
   } catch { $('avisos').innerHTML = aviso('Não consegui abrir o armazenamento do aparelho.'); }
   render();

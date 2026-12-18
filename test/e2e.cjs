@@ -62,7 +62,7 @@ const assert = require('assert');
   await p.waitForFunction(() => /restaurado/.test(document.getElementById('dados-msg').textContent));
   await p.click('.abas [data-aba=painel]');
   assert(await cat('Família') && await cat('Padaria'), 'restaurado com categorias');
-  assert.equal(await p.locator('#lista li').count(), 51);
+  assert.equal(await p.locator('#lista li').count(), 42); // janeiro financeiro: as 9 de 30/01 em diante são de fevereiro
 
   // backup inválido
   await p.click('.abas [data-aba=dados]');
@@ -72,6 +72,43 @@ const assert = require('assert');
   await p.screenshot({ path: `${SP}/dados.png` });
   console.log('erros:', erros, 'externas:', ext);
   assert.deepEqual(erros, []); assert.deepEqual(ext, []);
+
+  // --- Dashboard: gráficos mês a mês (2 meses; o segundo é o mesmo extrato fictício com as datas movidas para fevereiro) ---
+  const fev = path.join(SP, 'fevereiro.md');
+  fs.writeFileSync(fev, fs.readFileSync(path.join(RAIZ, 'test/fixtures/extrato-ficticio-2026-01-janeiro.md'), 'utf8').replace(/janeiro\/2026/g, 'fevereiro/2026').replace(/\b30\/01\b/g, '27/02').replace(/\b29\/01\b/g, '26/02').replace(/(\d\d)\/01\b/g, '$1/02'));
+  const ctx3 = await b.newContext({ ...devices['Pixel 7'] });
+  const g = await ctx3.newPage();
+  const errosG = [];
+  g.on('console', (m) => ['error', 'warning'].includes(m.type()) && errosG.push(m.text()));
+  g.on('pageerror', (e) => errosG.push(String(e)));
+  await g.goto('http://localhost:8765/index.html');
+  await g.setInputFiles('#arquivo', [path.join(RAIZ, 'test/fixtures/extrato-ficticio-2026-01-janeiro.md'), fev]);
+  await g.waitForSelector('#painel:not([hidden])');
+  assert.equal(await g.locator('#mes option').count(), 3, 'jan, fev e mar (financeiros)');
+  assert(/parcial/.test(await g.locator('#mes option').first().textContent()), 'mês incompleto avisa');
+  await g.click('.abas [data-aba=graficos]');
+  assert.equal(await g.locator('#graficos svg.graf').count(), 4, '4 gráficos');
+  assert.equal(await g.locator('#graficos .hit').count(), 12, '3 meses x 4 gráficos');
+  assert.equal(await g.locator('#graficos details').count(), 4, 'tabela de dados em cada gráfico');
+  assert.equal(await g.inputValue('#mes'), '2026-02', 'abre no mês mais recente');
+  await g.locator('#graficos .hit').first().dispatchEvent('click');
+  assert.equal(await g.inputValue('#mes'), '2026-01', 'tocar no mês seleciona o mês');
+  assert(/janeiro\/2026/.test(await g.locator('#graficos .dica').first().textContent()), 'texto do mês tocado');
+  await g.screenshot({ path: `${SP}/dashboard.png`, fullPage: true });
+  // início do mês: ajuste manual muda a divisão e "Auto" desfaz
+  await g.click('.abas [data-aba=painel]');
+  assert.equal(await g.locator('#lista li').count(), 42, 'janeiro financeiro');
+  await g.click('.abas [data-aba=dados]');
+  assert.equal(await g.locator('#mes-inicios input[type=date]').count(), 2, 'um início por extrato');
+  await g.fill('#mes-inicios input[data-ym="2026-01"]', '2026-01-28');
+  await g.click('.abas [data-aba=painel]');
+  assert.equal(await g.locator('#lista li').count(), 38, 'com início em 28/01 saem 4 transações de janeiro (2 do dia 28 e 2 do 29)');
+  await g.click('.abas [data-aba=dados]');
+  await g.click('#mes-inicios [data-auto="2026-01"]');
+  await g.click('.abas [data-aba=painel]');
+  assert.equal(await g.locator('#lista li').count(), 42, 'Auto volta ao salário');
+  console.log('dashboard OK | logs:', errosG);
+  assert.deepEqual(errosG, []);
 
   // --- PDF + offline + privacidade (contexto novo, só para este teste) ---
   const ctx2 = await b.newContext({ ...devices['Pixel 7'] });
@@ -89,9 +126,9 @@ const assert = require('assert');
   await q.reload();
   await q.setInputFiles('#arquivo', path.join(RAIZ, 'test/fixtures/extrato-ficticio-2026-01-janeiro.pdf'));
   await q.waitForSelector('#painel:not([hidden])', { timeout: 30000 });
-  assert.equal(await q.locator('#lista li').count(), 51, 'PDF deu 51 transações');
+  assert.equal(await q.locator('#lista li').count(), 42, 'PDF deu as mesmas 42 de janeiro');
   assert.equal(await q.locator('#avisos .aviso').count(), 0, 'PDF sem avisos (saldo confere)');
-  assert(/477,85/.test(await q.locator('#saldo').textContent()), 'saldo do PDF');
+  assert(/1\.885,94/.test(await q.locator('#saldo').textContent()), 'saldo de janeiro (financeiro) via PDF');
   assert.equal(q.workers().length, 0, 'pdf.js sem Worker');
   console.log('PDF offline OK | logs:', logs, '| externas:', reqs);
   assert.deepEqual(reqs, []); assert.deepEqual(logs, []);

@@ -2,7 +2,7 @@
 // Dados do usuário nunca passam por aqui (ficam no IndexedDB). Só atende GET da própria origem.
 const VERSAO = 'caixa-v1';
 const ARQUIVOS = ['./', 'index.html', 'manifest.webmanifest', 'css/app.css',
-  'src/app.js', 'src/parser.js', 'src/categorias.js', 'src/dash.js', 'src/store.js', 'src/backup.js', 'src/pdf.js',
+  'src/app.js', 'src/parser.js', 'src/categorias.js', 'src/dash.js', 'src/store.js', 'src/backup.js', 'src/pdf.js', 'src/graficos.js',
   'vendor/pdfjs/pdf.min.mjs', 'vendor/pdfjs/pdf.worker.min.mjs',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png'];
 
