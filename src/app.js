@@ -68,9 +68,9 @@ function render() {
   const nomes = nomesCats();
   const opcoesCat = (atual) => `${[...new Set([...nomes, atual])].map((n) => `<option${n === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="__nova">Nova categoria…</option>`;
   $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span>${esc(c.categoria)}</span><b>${R(c.total)}</b></div>${barra(c.total, maxC, c.categoria === SEM ? 'neutro' : 'c1')}</summary>
-    <ul class="itens">${gastos.filter((t) => catDe(t) === c.categoria).map((t) => `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)}</small></span>
+    <ul class="itens">${gastos.filter((t) => catDe(t) === c.categoria).map((t) => `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)} · <u>${esc(c.categoria)} ▾</u></small></span>
       <select data-chave="${esc(chaveFav(t))}" aria-label="Categoria de ${esc(t.favorecido || t.descricao)}">${opcoesCat(c.categoria)}</select></li>`).join('')}</ul>
-    <p class="nota">Mudar a categoria vale para todos os lançamentos iguais a esse.</p></details></li>`).join('');
+    <p class="nota">Toque no nome para mudar a categoria. Vale para todos os lançamentos iguais a esse.</p></details></li>`).join('');
   $('fatura-fora').textContent = r.fatura ? `Pagamento de fatura (${R(r.fatura)}) fica fora das categorias.` : '';
 
   const comp = D.comparacaoMensal(st.vis);
