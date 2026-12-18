@@ -1,6 +1,7 @@
 import { parseExtrato, mesclar } from './parser.js';
 import { criarCategorizador, REGRAS_PADRAO, SEM } from './categorias.js';
 import * as D from './dash.js';
+import { graficoColunas } from './graficos.js';
 import { exportar, lerBackup } from './backup.js';
 import { lerTodas, gravar, apagar, lerConfig, gravarConfig } from './store.js';
 
@@ -26,6 +27,7 @@ function mostrar() {
   $('vazio').hidden = !(vazio && st.aba === 'painel');
   $('painel').hidden = vazio || st.aba !== 'painel';
   $('mes').hidden = vazio || st.aba === 'cats';
+  $('graficos').hidden = vazio || st.aba !== 'graficos';
   $('cats').hidden = st.aba !== 'cats';
   $('dados').hidden = st.aba !== 'dados';
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.aba === st.aba)));
@@ -37,6 +39,7 @@ function render() {
   mostrar();
   renderCats();
   renderDados();
+  renderGraficos();
   if (!st.txs.length) return;
   $('mes').innerHTML = [...meses].reverse().map((m) => `<option value="${m}">${nomeMes(m)}</option>`).join('');
   $('mes').value = st.mes;
@@ -89,6 +92,40 @@ function renderLista() {
     .sort((a, b) => b.data.localeCompare(a.data) || a.id.localeCompare(b.id)); // mesma ordem antes e depois de recarregar
   $('lista').innerHTML = itens.map(linha).join('') || '<li class="nota">Nada encontrado.</li>';
 }
+
+// ---- Dashboard: gráficos mês a mês ----
+const curto = (m) => `${NOMES[+m.slice(5) - 1].slice(0, 3)}/${m.slice(2, 4)}`;
+const tabela = (cab, linhas) => `<details><summary>Ver como tabela</summary><div class="tabela"><table><thead><tr>${cab.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map((l) => `<tr>${l.map((c) => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div></details>`;
+
+function renderGraficos() {
+  const box = $('graficos');
+  if (!st.txs.length) { box.innerHTML = ''; return; }
+  const s = D.serieMensal(st.txs, catDe);
+  const sel = s.meses.indexOf(st.mes);
+  const rotulos = s.meses.map((m) => (s.meses.length > 6 ? NOMES[+m.slice(5) - 1].slice(0, 3) : curto(m)));
+  const cartao = (titulo, series, { empilhado = false, descricao, extra = '', legenda = series }) => {
+    const i = Math.max(sel, 0);
+    const dica = series.filter((x) => x.valores[i]).map((x) => `${x.nome} ${R(x.valores[i])}`).join(' · ') || 'Sem valores neste mês';
+    return `<section class="card"><h2>${titulo}</h2>
+      <p class="legenda">${legenda.map((x) => `<span class="chave ${x.classe}"></span>${esc(x.nome)}`).join(' ')}</p>
+      ${graficoColunas({ rotulos, meses: s.meses, series, empilhado, sel, descricao })}
+      <p class="dica" aria-live="polite"><b>${nomeMes(s.meses[i])}:</b> ${esc(dica)}</p>${extra}</section>`;
+  };
+  const lin = (...cols) => s.meses.map((m, i) => [nomeMes(m), ...cols.map((c) => R(c[i]))]);
+  box.innerHTML =
+    cartao('Entradas e gastos', [{ nome: 'Entradas', classe: 's1', valores: s.entradas }, { nome: 'Gastos (sem fatura)', classe: 's2', valores: s.gastos }],
+      { descricao: 'Entradas e gastos por mês', extra: tabela(['Mês', 'Entradas', 'Gastos'], lin(s.entradas, s.gastos)) }) +
+    cartao('Saldo do mês', [{ nome: 'Saldo', classe: 's1', classeNeg: 'negativo', valores: s.saldo }],
+      { legenda: [{ nome: 'Sobrou', classe: 's1' }, { nome: 'Faltou', classe: 'negativo' }], descricao: 'Saldo (entradas menos saídas) por mês', extra: tabela(['Mês', 'Saldo'], lin(s.saldo)) }) +
+    cartao('Gastos por categoria', s.categorias,
+      { empilhado: true, descricao: 'Gastos por categoria, por mês', extra: tabela(['Mês', ...s.categorias.map((c) => c.nome)], s.meses.map((m, i) => [nomeMes(m), ...s.categorias.map((c) => R(c.valores[i]))])) }) +
+    cartao('▲ Juros + IOF', [{ nome: 'Juros + IOF', classe: 'alerta', valores: s.jurosIof }],
+      { descricao: 'Juros e IOF por mês', extra: tabela(['Mês', 'Juros + IOF'], lin(s.jurosIof)) });
+}
+$('graficos').addEventListener('click', (e) => {
+  const mes = e.target.dataset?.mes;
+  if (mes) { st.mes = mes; render(); }
+});
 
 // ---- Categorias ----
 const nomesCats = () => [...new Set([...st.regras.map((r) => r[1]), ...Object.values(st.memo)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));

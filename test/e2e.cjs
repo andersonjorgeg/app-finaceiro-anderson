@@ -73,6 +73,30 @@ const assert = require('assert');
   console.log('erros:', erros, 'externas:', ext);
   assert.deepEqual(erros, []); assert.deepEqual(ext, []);
 
+  // --- Dashboard: gráficos mês a mês (2 meses; o segundo é o mesmo extrato fictício com as datas movidas para fevereiro) ---
+  const fev = path.join(SP, 'fevereiro.md');
+  fs.writeFileSync(fev, fs.readFileSync(path.join(RAIZ, 'test/fixtures/extrato-ficticio-2026-01-janeiro.md'), 'utf8').replace(/janeiro\/2026/g, 'fevereiro/2026').replace(/(\d\d)\/01\b/g, '$1/02'));
+  const ctx3 = await b.newContext({ ...devices['Pixel 7'] });
+  const g = await ctx3.newPage();
+  const errosG = [];
+  g.on('console', (m) => ['error', 'warning'].includes(m.type()) && errosG.push(m.text()));
+  g.on('pageerror', (e) => errosG.push(String(e)));
+  await g.goto('http://localhost:8765/index.html');
+  await g.setInputFiles('#arquivo', [path.join(RAIZ, 'test/fixtures/extrato-ficticio-2026-01-janeiro.md'), fev]);
+  await g.waitForSelector('#painel:not([hidden])');
+  assert.equal(await g.locator('#mes option').count(), 2, 'dois meses importados');
+  await g.click('.abas [data-aba=graficos]');
+  assert.equal(await g.locator('#graficos svg.graf').count(), 4, '4 gráficos');
+  assert.equal(await g.locator('#graficos .hit').count(), 8, '2 meses x 4 gráficos');
+  assert.equal(await g.locator('#graficos details').count(), 4, 'tabela de dados em cada gráfico');
+  assert.equal(await g.inputValue('#mes'), '2026-02', 'abre no mês mais recente');
+  await g.locator('#graficos .hit').first().dispatchEvent('click');
+  assert.equal(await g.inputValue('#mes'), '2026-01', 'tocar no mês seleciona o mês');
+  assert(/janeiro\/2026/.test(await g.locator('#graficos .dica').first().textContent()), 'texto do mês tocado');
+  await g.screenshot({ path: `${SP}/dashboard.png`, fullPage: true });
+  console.log('dashboard OK | logs:', errosG);
+  assert.deepEqual(errosG, []);
+
   // --- PDF + offline + privacidade (contexto novo, só para este teste) ---
   const ctx2 = await b.newContext({ ...devices['Pixel 7'] });
   const reqs = [], logs = [];
