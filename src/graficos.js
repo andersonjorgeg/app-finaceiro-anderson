@@ -130,3 +130,16 @@ export function graficoLinha({ t0, valores, faixas = [], descricao = '' }) {
   const centro = sel ? ((sel.de + sel.ate) / 2) * DIA : larg;
   return `<div class="grafbox">${eixo}</svg><div class="rolagem lin" data-centro="${f(centro)}">${svg}</svg></div></div>`;
 }
+
+// Rosca: cada fatia é a parte de uma categoria no total. fatias: [{ nome, valor, classe }]. O centro mostra o total.
+export function graficoRosca({ fatias, centro, rotulo, descricao = '' }) {
+  const total = fatias.reduce((a, x) => a + x.valor, 0);
+  if (!total) return '';
+  let acc = 0, svg = `<svg class="rosca" viewBox="0 0 42 42" role="img" aria-label="${descricao}">`;
+  for (const x of fatias) {
+    const pct = (x.valor / total) * 100;
+    svg += `<circle class="fatia ${x.classe}" cx="21" cy="21" r="15.9155" stroke-dasharray="${f(Math.max(0, pct - 0.6))} ${f(100 - Math.max(0, pct - 0.6))}" stroke-dashoffset="${f(25 - acc)}"/>`;
+    acc += pct;
+  }
+  return `${svg}<text class="rc-val" x="21" y="21.5" text-anchor="middle">${centro}</text><text class="rc-rot" x="21" y="26.5" text-anchor="middle">${rotulo}</text></svg>`;
+}

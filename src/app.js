@@ -1,7 +1,7 @@
 import { parseExtrato, mesclar } from './parser.js';
 import { criarCategorizador, chaveFav, renormalizarMemo, mesclarPadrao, REGRAS_PADRAO, SEM } from './categorias.js';
 import * as D from './dash.js';
-import { graficoColunas, graficoLinha } from './graficos.js';
+import { graficoColunas, graficoLinha, graficoRosca } from './graficos.js';
 import { exportar, lerBackup } from './backup.js';
 import { lerTodas, gravar, apagar, lerConfig, gravarConfig } from './store.js';
 
@@ -39,16 +39,27 @@ function centrar(antes) {
   });
 }
 
+function centrarFaixa() {
+  const fx = $('faixa-meses'), on = fx.querySelector('[aria-current=true]');
+  if (on && fx.clientWidth) fx.scrollLeft = on.offsetLeft - (fx.clientWidth - on.offsetWidth) / 2;
+}
+$('faixa-meses').addEventListener('click', (e) => {
+  const m = e.target.closest('button')?.dataset.mes;
+  if (m && m !== st.mes) { st.mes = m; render(); }
+});
+
 function mostrar() {
   const vazio = !st.txs.length;
   $('vazio').hidden = !(vazio && ['painel', 'graficos'].includes(st.aba));
   $('painel').hidden = vazio || st.aba !== 'painel';
   $('mes').hidden = vazio || st.aba === 'cats';
+  $('faixa-meses').hidden = vazio || !['painel', 'graficos'].includes(st.aba);
   $('graficos').hidden = vazio || st.aba !== 'graficos';
   $('cats').hidden = st.aba !== 'cats';
   $('dados').hidden = st.aba !== 'dados';
   document.querySelectorAll('.abas button').forEach((b) => b.setAttribute('aria-current', String(b.dataset.aba === st.aba)));
   centrar();
+  centrarFaixa();
 }
 
 const rotMes = (m) => `${nomeMes(m)}${st.parc.has(m) ? ' (parcial)' : ''}`;
@@ -66,6 +77,8 @@ function render() {
   if (!st.txs.length) return;
   $('mes').innerHTML = [...meses].reverse().map((m) => `<option value="${m}">${abrev(m)}${st.parc.has(m) ? ' (parcial)' : ''}</option>`).join('');
   $('mes').value = st.mes;
+  $('faixa-meses').innerHTML = meses.map((m) => `<button type="button" data-mes="${m}" aria-current="${m === st.mes}">${abrev(m)}${st.parc.has(m) ? ' <small>parcial</small>' : ''}</button>`).join('');
+  centrarFaixa();
 
   const pr = st.mesCfg.ativo ? D.periodo(st.txs, st.mesCfg, st.mes) : null;
   $('periodo').textContent = pr ? `Período: ${dm(pr.de)} a ${dm(pr.ate)}${st.parc.has(st.mes) ? ' · parcial: falta o extrato do mês vizinho' : ''}` : '';
@@ -90,7 +103,14 @@ function render() {
   const gastos = D.doMes(st.vis, st.mes).filter((t) => t.valor < 0).sort((a, b) => a.valor - b.valor);
   const nomes = nomesCats();
   const opcoesCat = (atual) => `${[...new Set([...nomes, atual])].filter((n) => n !== SEM).map((n) => `<option${n === atual ? ' selected' : ''}>${esc(n)}</option>`).join('')}<option value="${SEM}"${atual === SEM ? ' selected' : ''}>${SEM}</option><option value="__nova">Nova categoria…</option>`;
-  $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span>${esc(c.categoria)} <small>${totalC ? Math.round((c.total / totalC) * 100) : 0}%</small> ${catsAnt ? (catsAnt.has(c.categoria) ? pilula(c.total, catsAnt.get(c.categoria), false, true) : '<span class="pil igual">novo</span>') : ''}</span><b>${R(c.total)}</b></div>${barra(c.total, totalC, c.categoria === SEM ? 'neutro' : 'c1', medias.get(c.categoria))}</summary>
+  const top = cats.filter((c) => c.categoria !== SEM).slice(0, 6);
+  const classeDe = new Map(top.map((c, i) => [c.categoria, `s${i + 1}`]));
+  const resto = cats.filter((c) => c.categoria !== SEM && !classeDe.has(c.categoria));
+  const fatias = [...top.map((c) => ({ nome: c.categoria, valor: c.total, classe: classeDe.get(c.categoria) })),
+    ...(resto.length ? [{ nome: 'Outras', valor: resto.reduce((a, c) => a + c.total, 0), classe: 'neutro2' }] : []),
+    ...(semTotal ? [{ nome: SEM, valor: semTotal, classe: 'neutro' }] : [])];
+  $('rosca').innerHTML = graficoRosca({ fatias, centro: new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(totalC / 100), rotulo: 'gastos', descricao: `Gastos por categoria: ${fatias.map((x) => `${x.nome} ${Math.round((x.valor / totalC) * 100)}%`).join(', ')}` });
+  $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span><i class="ponto ${c.categoria === SEM ? 'neutro' : classeDe.get(c.categoria) || 'neutro2'}"></i>${esc(c.categoria)} <small>${totalC ? Math.round((c.total / totalC) * 100) : 0}%</small> ${catsAnt ? (catsAnt.has(c.categoria) ? pilula(c.total, catsAnt.get(c.categoria), false, true) : '<span class="pil igual">novo</span>') : ''}</span><b>${R(c.total)}</b></div>${barra(c.total, totalC, c.categoria === SEM ? 'neutro' : 'c1', medias.get(c.categoria))}</summary>
     <ul class="itens">${gastos.filter((t) => (D.ehFatura(t) ? D.CARTAO : catDe(t)) === c.categoria).map((t) => D.ehFatura(t)
       ? `<li class="tx2"><span class="desc"><b>Pagamento da fatura</b><small>${dm(t.data)} · ${R(-t.valor)}</small></span></li>`
       : `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)} · <u>${esc(c.categoria)} ▾</u></small></span>
@@ -403,7 +423,8 @@ $('mes').addEventListener('change', (e) => { st.mes = e.target.value; render(); 
 $('busca').addEventListener('input', (e) => { st.busca = e.target.value; renderLista(); });
 $('filtro').addEventListener('change', (e) => { st.filtro = e.target.value; renderLista(); });
 document.querySelector('.abas').addEventListener('click', (e) => {
-  if (e.target.dataset.aba) { st.aba = e.target.dataset.aba; mostrar(); window.scrollTo(0, 0); }
+  const b = e.target.closest('button');
+  if (b?.dataset.aba) { st.aba = b.dataset.aba; mostrar(); window.scrollTo(0, 0); }
 });
 
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // só guarda os arquivos do app

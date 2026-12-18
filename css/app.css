@@ -55,7 +55,8 @@ button.botao { font: inherit; font-weight: 600; }
 .x { font: 700 1.2rem/1 system-ui; width: 2.2rem; height: 2.2rem; border-radius: 50%; border: 1px solid var(--linha); background: none; color: var(--suave); cursor: pointer; }
 body { padding-bottom: 72px; }
 .abas { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 1px solid var(--linha); }
-.abas button { flex: 1; padding: 16px 0; font: inherit; background: none; border: 0; color: var(--suave); cursor: pointer; }
+.abas button { flex: 1; padding: 8px 0 10px; font: inherit; font-size: .78rem; background: none; border: 0; color: var(--suave); cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.abas svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
 .abas [aria-current=true] { color: var(--tinta); font-weight: 700; box-shadow: inset 0 3px 0 var(--s1); }
 #cats, #dados, #graficos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .check { display: flex; gap: 10px; align-items: flex-start; }
@@ -134,3 +135,17 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .toast[hidden] { display: none; }
 .toast button { font: inherit; font-weight: 700; color: inherit; background: none; border: 0; text-decoration: underline; padding: 8px; cursor: pointer; }
 #busca-sem { width: 100%; box-sizing: border-box; margin: 8px 0; }
+
+/* faixa de meses: toque para trocar de mês */
+.faixa-meses { display: flex; gap: 8px; overflow-x: auto; padding: 2px 0 4px; scrollbar-width: none; }
+.faixa-meses::-webkit-scrollbar { display: none; }
+.faixa-meses button { flex: none; font: inherit; font-size: .9rem; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--linha); background: var(--card); color: var(--tinta); cursor: pointer; }
+.faixa-meses button[aria-current=true] { background: var(--tinta); color: var(--pagina); border-color: var(--tinta); font-weight: 700; }
+.faixa-meses button small { opacity: .7; }
+/* rosca de categorias */
+#rosca { display: flex; justify-content: center; margin: 0 0 8px; }
+.rosca { width: 190px; height: 190px; }
+.rosca .fatia { fill: none; stroke-width: 6; stroke: var(--c); }
+.rosca .rc-val { fill: var(--tinta); font: 700 4.4px var(--serif, serif); }
+.rosca .rc-rot { fill: var(--suave); font: 2.6px system-ui, sans-serif; }
+.ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c, var(--neutro2)); }
