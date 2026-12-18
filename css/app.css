@@ -57,7 +57,7 @@ body { padding-bottom: 72px; }
 .abas { position: fixed; left: 0; right: 0; bottom: 0; display: flex; background: var(--card); border-top: 1px solid var(--linha); }
 .abas button { flex: 1; padding: 16px 0; font: inherit; background: none; border: 0; color: var(--suave); cursor: pointer; }
 .abas [aria-current=true] { color: var(--tinta); font-weight: 700; box-shadow: inset 0 3px 0 var(--s1); }
-#cats, #dados { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+#cats, #dados, #graficos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .check { display: flex; gap: 10px; align-items: flex-start; }
 .campo { display: flex; gap: 10px; align-items: center; justify-content: space-between; margin: 12px 0 4px; }
 .campo input { width: 5rem; }
