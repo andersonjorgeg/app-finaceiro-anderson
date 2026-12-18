@@ -2,10 +2,11 @@ import { chaveFav, SEM } from './categorias.js';
 // Cálculos do dashboard (puros, valores em centavos).
 export const ehFatura = (t) => t.tipo === 'PAGAMENTO CARTAO CREDITO';
 export const ehJurosIof = (t) => t.tipo === 'JUROS SALDO UTILIZ' || t.tipo === 'IOF';
-export const doMes = (txs, mes) => txs.filter((t) => t.data.startsWith(mes));
+const mesDe = (t) => t.mes ?? t.data.slice(0, 7); // mês financeiro (se atribuído) ou o do calendário
+export const doMes = (txs, mes) => txs.filter((t) => mesDe(t) === mes);
 const gasto = (t) => t.valor < 0 && !ehFatura(t); // fatura fica fora: evita contar duas vezes
 
-export const listaMeses = (txs) => [...new Set(txs.map((t) => t.data.slice(0, 7)))].sort();
+export const listaMeses = (txs) => [...new Set(txs.map(mesDe))].sort();
 
 export function resumo(txs, mes) {
   const r = { entradas: 0, saidas: 0, gastos: 0, jurosIof: 0, fatura: 0 };
@@ -55,4 +56,39 @@ export function serieMensal(txs, catDe, n = 12) {
   if (resto.length) categorias.push({ nome: 'Outras', classe: 'neutro2', valores: porMes.map((m) => resto.reduce((a, k) => a + (m.get(k) || 0), 0)) });
   if (total.has(SEM)) categorias.push({ nome: SEM, classe: 'neutro', valores: porMes.map((m) => m.get(SEM) || 0) });
   return { meses, entradas: res.map((r) => r.entradas), gastos: res.map((r) => r.gastos), saldo: res.map((r) => r.saldo), jurosIof: res.map((r) => r.jurosIof), categorias };
+}
+
+// ---- Mês financeiro: começa no dia do salário e leva o nome do mês seguinte (salário de 30/01 abre "fevereiro") ----
+export const MES_PADRAO = { ativo: true, reserva: 30, ajustes: {} };
+const pad = (n) => String(n).padStart(2, '0');
+const ultimoDia = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
+export const proximoMes = (ym) => (ym.slice(5) === '12' ? `${+ym.slice(0, 4) + 1}-01` : `${ym.slice(0, 5)}${pad(+ym.slice(5) + 1)}`);
+export const mesAnterior = (ym) => (ym.slice(5) === '01' ? `${+ym.slice(0, 4) - 1}-12` : `${ym.slice(0, 5)}${pad(+ym.slice(5) - 1)}`);
+const diaAntes = (iso) => { const d = new Date(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8) - 1); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; };
+
+// Quando começa o mês financeiro que se abre no mês de calendário ym: ajuste manual > 1º "líquido de vencimento" a partir do dia 25 > dia de reserva.
+export function inicioDoMes(txs, ym, cfg = MES_PADRAO) {
+  if (cfg.ajustes?.[ym]) return { data: cfg.ajustes[ym], origem: 'ajuste' };
+  const sal = txs.filter((t) => t.tipo === 'LIQUIDO DE VENCIMENTO' && t.valor > 0 && t.data.startsWith(ym) && +t.data.slice(8) >= 25).map((t) => t.data).sort()[0];
+  if (sal) return { data: sal, origem: 'salario' };
+  return { data: `${ym}-${pad(Math.min(cfg.reserva, ultimoDia(ym)))}`, origem: 'reserva' };
+}
+
+// Devolve cópias com `mes` = mês financeiro. A partir do início do mês de calendário, a transação já é do mês seguinte.
+export function atribuirMes(txs, cfg = MES_PADRAO) {
+  if (!cfg.ativo) return txs.map((t) => ({ ...t, mes: t.data.slice(0, 7) }));
+  const inicios = new Map();
+  const ini = (ym) => { if (!inicios.has(ym)) inicios.set(ym, inicioDoMes(txs, ym, cfg).data); return inicios.get(ym); };
+  return txs.map((t) => { const ym = t.data.slice(0, 7); return { ...t, mes: t.data >= ini(ym) ? proximoMes(ym) : ym }; });
+}
+
+// Mês financeiro incompleto: falta o extrato do mês de calendário anterior ou do próprio mês.
+export function parciais(txs, cfg = MES_PADRAO) {
+  if (!cfg.ativo) return new Set();
+  const stmt = new Set(txs.map((t) => t.data.slice(0, 7)));
+  return new Set(listaMeses(atribuirMes(txs, cfg)).filter((f) => !(stmt.has(f) && stmt.has(mesAnterior(f)))));
+}
+
+export function periodo(txs, cfg, mes) {
+  return { de: inicioDoMes(txs, mesAnterior(mes), cfg).data, ate: diaAntes(inicioDoMes(txs, mes, cfg).data) };
 }

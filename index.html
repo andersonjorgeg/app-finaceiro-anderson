@@ -58,15 +58,26 @@
       <p id="dados-msg" class="nota" role="status"></p>
     </section>
     <section class="card">
+      <h2>Início do mês</h2>
+      <label class="check"><input id="mes-ativo" type="checkbox"> <span>O mês começa no dia do salário (líquido de vencimento) e leva o nome do mês seguinte</span></label>
+      <label class="campo">Dia de reserva, se não achar o salário <input id="mes-reserva" type="number" min="25" max="31" inputmode="numeric"></label>
+      <p class="nota">O app usa o primeiro "líquido de vencimento" a partir do dia 25. Se for PL, férias ou 13º, corrija a data abaixo.</p>
+      <ul id="mes-inicios" class="lista"></ul>
+    </section>
+    <section class="card">
       <h2>Apagar</h2>
       <p class="nota" id="dados-resumo"></p>
-      <button id="apagar-mes" class="botao perigo" type="button" hidden></button>
+      <div class="filtros">
+        <select id="apagar-sel" aria-label="Extrato a apagar"></select>
+        <button id="apagar-mes" class="botao perigo" type="button">Apagar</button>
+      </div>
     </section>
   </div>
   <div id="painel" hidden>
     <section class="card hero">
       <p class="rotulo">Saldo do mês</p>
       <p id="saldo" class="grande"></p>
+      <p id="periodo" class="nota"></p>
       <div class="duo">
         <div><p class="rotulo">Entradas</p><p id="entradas" class="num"></p></div>
         <div><p class="rotulo">Saídas</p><p id="saidas" class="num"></p><p id="nota-fatura" class="nota"></p></div>
