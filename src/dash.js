@@ -92,3 +92,29 @@ export function parciais(txs, cfg = MES_PADRAO) {
 export function periodo(txs, cfg, mes) {
   return { de: inicioDoMes(txs, mesAnterior(mes), cfg).data, ate: diaAntes(inicioDoMes(txs, mes, cfg).data) };
 }
+
+// ---- Comparações (setas, médias e frase do Painel) ----
+// Mês com o qual comparar: o mês anterior, só se os dois estiverem completos.
+export function mesDeComparacao(txs, mes, parc) {
+  const a = mesAnterior(mes);
+  return listaMeses(txs).includes(a) && !parc.has(a) && !parc.has(mes) ? a : null;
+}
+
+// Variação em % (inteiro). Sem base de comparação (antes <= 0): null.
+export const variacao = (atual, antes) => (antes > 0 ? Math.round(((atual - antes) / antes) * 100) : null);
+
+// Média por categoria dos até 3 meses completos antes de `mes`. Só vale com 2 meses ou mais.
+export function mediaPorCategoria(txs, mes, catDe, parc) {
+  const ms = listaMeses(txs).filter((m) => m < mes && !parc.has(m)).slice(-3);
+  if (ms.length < 2) return new Map();
+  const soma = new Map();
+  for (const m of ms) for (const c of gastosPorCategoria(txs, m, catDe)) soma.set(c.categoria, (soma.get(c.categoria) || 0) + c.total);
+  return new Map([...soma].map(([k, v]) => [k, Math.round(v / ms.length)]));
+}
+
+// Frase curta do topo do Painel. `anterior` = gastos do mês anterior (ou null); `maior` = {categoria, total} (ou null).
+export function fraseResumo(gastos, anterior, maior, fmt) {
+  if (!gastos) return 'Nenhum gasto neste mês.';
+  const dif = anterior == null ? '' : gastos === anterior ? ', igual ao mês anterior' : `, ${fmt(Math.abs(gastos - anterior))} ${gastos > anterior ? 'a mais' : 'a menos'} que no mês anterior`;
+  return `Você gastou ${fmt(gastos)}${dif}.${maior ? ` O maior grupo foi ${maior.categoria} (${fmt(maior.total)}).` : ''}`;
+}

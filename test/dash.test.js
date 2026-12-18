@@ -42,3 +42,19 @@ test('maiores gastos ordenados e sem fatura', () => {
   assert.equal(m[0].valor, -55433);
   assert.ok(m.every((t) => !D.ehFatura(t)));
 });
+
+test('comparações: mês de comparação, variação, média e frase (fictício)', () => {
+  const tx = (mes, valor) => ({ id: mes + valor, data: `${mes}-10`, tipo: 'PIX ENVIADO', descricao: 'PIX ENVIADO', favorecido: 'X', doc: '1', valor });
+  const t = [tx('2026-01', -100), tx('2026-02', -200), tx('2026-03', -300), tx('2026-04', -400)];
+  const catDe = () => 'Mercado';
+  assert.equal(D.mesDeComparacao(t, '2026-03', new Set()), '2026-02');
+  assert.equal(D.mesDeComparacao(t, '2026-03', new Set(['2026-02'])), null, 'mês parcial não compara');
+  assert.equal(D.mesDeComparacao(t, '2026-06', new Set()), null);
+  assert.equal(D.variacao(300, 200), 50);
+  assert.equal(D.variacao(100, 0), null);
+  assert.equal(D.mediaPorCategoria(t, '2026-04', catDe, new Set()).get('Mercado'), 200); // (100+200+300)/3
+  assert.equal(D.mediaPorCategoria(t, '2026-02', catDe, new Set()).size, 0, 'só 1 mês antes: sem média');
+  const f = (c) => `R$${c / 100}`;
+  assert.equal(D.fraseResumo(300, 200, { categoria: 'Mercado', total: 300 }, f), 'Você gastou R$3, R$1 a mais que no mês anterior. O maior grupo foi Mercado (R$3).');
+  assert.equal(D.fraseResumo(0, null, null, f), 'Nenhum gasto neste mês.');
+});
