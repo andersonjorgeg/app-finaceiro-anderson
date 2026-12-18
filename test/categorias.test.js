@@ -1,0 +1,62 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { parseExtrato, mesclar } from '../src/parser.js';
+import { criarCategorizador, REGRAS_PADRAO, SEM } from '../src/categorias.js';
+import { semCategoria, gastosPorCategoria, resumo } from '../src/dash.js';
+import { exportar, lerBackup } from '../src/backup.js';
+
+const txs = parseExtrato(readFileSync(new URL('./fixtures/extrato-ficticio-2026-01-janeiro.md', import.meta.url), 'utf8')).transacoes;
+const ana = { favorecido: 'Ana Paula Lima Souza', descricao: 'PIX ENVIADO' };
+
+test('PIX para pessoa não tem categoria automática', () => {
+  assert.equal(criarCategorizador()(ana), SEM);
+});
+
+test('memória por favorecido vence as regras e ignora acento/caixa/espaços', () => {
+  const c = criarCategorizador(REGRAS_PADRAO, { 'ANA PAULA LIMA SOUZA': 'Família' });
+  assert.equal(c({ ...ana, favorecido: 'ana  paula lima souza' }), 'Família');
+  const c2 = criarCategorizador(REGRAS_PADRAO, { 'DROGARIA EXEMPLO': 'Saúde' });
+  assert.equal(c2({ favorecido: 'Drogaria Exemplo', descricao: 'DEBITO VISA' }), 'Saúde');
+});
+
+test('regras editáveis: nova regra, palavra vazia é ignorada, caracteres especiais não quebram', () => {
+  const c = criarCategorizador([['PADARIA', 'Padaria'], ['  ', 'Lixo'], ['C++(', 'X']]);
+  assert.equal(c({ favorecido: 'PADARIA EXEMPLO 10', descricao: 'DEBITO VISA' }), 'Padaria');
+  assert.equal(c({ favorecido: 'QUALQUER COISA', descricao: 'PIX' }), SEM);
+});
+
+test('semCategoria agrupa por favorecido e some ao memorizar', () => {
+  const antes = semCategoria(txs, criarCategorizador());
+  const a = antes.find((x) => x.chave === 'ANA PAULA LIMA SOUZA');
+  assert.deepEqual([a.qtd, a.total], [5, 7800]);
+  assert.ok(!antes.some((x) => /FATURA|CARTAO|JUROS|^$/.test(x.chave)));
+  const c = criarCategorizador(REGRAS_PADRAO, { [a.chave]: 'Família' });
+  assert.ok(!semCategoria(txs, c).some((x) => x.chave === a.chave));
+  assert.equal(gastosPorCategoria(txs, '2026-01', c).find((x) => x.categoria === 'Família').total, 7800);
+});
+
+test('categorizar não muda o total de gastos', () => {
+  const c = criarCategorizador(REGRAS_PADRAO, { 'ANA PAULA LIMA SOUZA': 'Família' });
+  const soma = (cat) => gastosPorCategoria(txs, '2026-01', cat).reduce((s, x) => s + x.total, 0);
+  assert.equal(soma(c), soma(criarCategorizador()));
+  assert.equal(soma(c), resumo(txs, '2026-01').gastos);
+});
+
+test('backup: ida e volta preserva tudo e restaurar não duplica', () => {
+  const d = lerBackup(exportar(txs, REGRAS_PADRAO, { X: 'Y' }));
+  assert.equal(d.transacoes.length, txs.length);
+  assert.deepEqual(d.memo, { X: 'Y' });
+  assert.equal(mesclar(txs, d.transacoes).length, txs.length);
+});
+
+test('backup inválido é recusado com mensagem', () => {
+  assert.throws(() => lerBackup('não é json'), /JSON/);
+  assert.throws(() => lerBackup('{"versao":2}'), /backup deste app/);
+  const ruim = JSON.parse(exportar(txs, [], {}));
+  ruim.transacoes[0].valor = 1.5;
+  assert.throws(() => lerBackup(JSON.stringify(ruim)), /transações inválidas/);
+  ruim.transacoes[0].valor = 1; ruim.regras = [['a']];
+  assert.throws(() => lerBackup(JSON.stringify(ruim)), /regras inválidas/);
+  assert.throws(() => lerBackup(JSON.stringify({ versao: 1, transacoes: [], regras: [], memo: { a: 1 } })), /memorizadas/);
+});

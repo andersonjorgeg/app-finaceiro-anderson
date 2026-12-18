@@ -1,4 +1,4 @@
-// Categorias por palavra-chave (começo de palavra). Edição pelo usuário: etapa 3.
+// Categorias: memória por favorecido (o que o usuário atribuiu) vence; depois palavras-chave (começo de palavra).
 export const SEM = 'Sem categoria';
 export const REGRAS_PADRAO = [
   ['IFOOD', 'Delivery'], ['SUPERMERCADO', 'Mercado'], ['ATACADO', 'Mercado'], ['HORTIFRUTI', 'Mercado'],
@@ -6,11 +6,16 @@ export const REGRAS_PADRAO = [
   ['AGUA', 'Contas'], ['ESGOTO', 'Contas'], ['TELECOM', 'Contas'], ['JUROS', 'Juros e tarifas'], ['IOF', 'Juros e tarifas'],
 ];
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
+export const chaveFav = (t) => norm(t.favorecido || '').replace(/\s+/g, ' ').trim();
 
-export function categoria(t, regras = REGRAS_PADRAO) {
-  const texto = norm(`${t.favorecido} ${t.descricao}`);
-  for (const [kw, cat] of regras) {
-    if (new RegExp(`\\b${norm(kw).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(texto)) return cat;
-  }
-  return SEM;
+export function criarCategorizador(regras = REGRAS_PADRAO, memo = {}) {
+  const res = regras
+    .filter(([kw]) => norm(kw).trim())
+    .map(([kw, cat]) => [new RegExp(`\\b${norm(kw).trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`), cat]);
+  return (t) => {
+    const k = chaveFav(t);
+    if (k && memo[k]) return memo[k];
+    const texto = norm(`${t.favorecido} ${t.descricao}`);
+    return res.find(([re]) => re.test(texto))?.[1] ?? SEM;
+  };
 }

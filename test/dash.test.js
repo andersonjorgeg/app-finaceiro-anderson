@@ -2,7 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { parseExtrato } from '../src/parser.js';
-import { categoria } from '../src/categorias.js';
+import { criarCategorizador } from '../src/categorias.js';
+const categoria = criarCategorizador();
 import * as D from '../src/dash.js';
 
 const txs = parseExtrato(readFileSync(new URL('./fixtures/extrato-ficticio-2026-01-janeiro.md', import.meta.url), 'utf8')).transacoes;

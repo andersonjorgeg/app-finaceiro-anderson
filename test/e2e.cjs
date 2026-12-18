@@ -1,0 +1,76 @@
+const { chromium, devices } = require('playwright');
+// Teste de ponta a ponta (navegador). Uso: npm run e2e  (precisa do Playwright instalado globalmente: NODE_PATH=$(npm root -g))
+const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
+const RAIZ = path.join(__dirname, '..');
+const SP = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-'));
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const servidor = http.createServer((q, r) => {
+  const f = path.join(RAIZ, q.url === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0]));
+  if (!f.startsWith(RAIZ) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
+  r.writeHead(200, { 'content-type': TIPOS[path.extname(f)] || 'text/plain' }); r.end(fs.readFileSync(f));
+});
+const assert = require('assert');
+(async () => {
+  await new Promise((ok) => servidor.listen(8765, ok));
+  const b = await chromium.launch();
+  const ctx = await b.newContext({ ...devices['Pixel 7'], acceptDownloads: true });
+  const p = await ctx.newPage();
+  const erros = [], ext = [];
+  p.on('console', (m) => m.type() === 'error' && erros.push(m.text()));
+  p.on('pageerror', (e) => erros.push(String(e)));
+  p.on('request', (r) => { if (!r.url().startsWith('http://localhost:8765')) ext.push(r.url()); });
+  await p.goto('http://localhost:8765/index.html');
+  await p.setInputFiles('#arquivo', path.join(RAIZ, 'test/fixtures/extrato-ficticio-2026-01-janeiro.md'));
+  await p.waitForSelector('#painel:not([hidden])');
+  const cat = async (nome) => (await p.locator('#categorias li', { hasText: nome }).first().textContent().catch(() => null));
+  assert(await cat('Sem categoria'), 'tem sem categoria');
+
+  // atribuir Ana Paula -> categoria nova "Família" (prompt)
+  await p.click('.abas [data-aba=cats]');
+  p.once('dialog', (d) => d.accept('Família'));
+  await p.selectOption('#sem select[data-chave="ANA PAULA LIMA SOUZA"]', '__nova');
+  await p.waitForFunction(() => !document.querySelector('#sem select[data-chave="ANA PAULA LIMA SOUZA"]'));
+  // atribuir Marcos Vinicius Pires -> categoria existente
+  await p.selectOption('#sem select[data-chave="MARCOS VINICIUS PIRES"]', 'Família');
+  // nova regra PADARIA -> Padaria
+  await p.fill('#kw', 'padaria'); await p.fill('#catnome', 'Padaria'); await p.click('#nova-regra button');
+  await p.screenshot({ path: `${SP}/cats.png`, fullPage: true });
+  await p.click('.abas [data-aba=painel]');
+  console.log('Família:', (await cat('Família')).replace(/\s+/g, ' '), '| Padaria:', (await cat('Padaria')).replace(/\s+/g, ' '));
+  assert(/R\$\s?140,00/.test(await cat("Família")), "Família = 78 + 62");
+
+  // persistência após reload
+  await p.reload(); await p.waitForSelector('#painel:not([hidden])');
+  assert(await cat('Família') && await cat('Padaria'), 'persistiu');
+
+  // exportar
+  await p.click('.abas [data-aba=dados]');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#exportar')]);
+  const arq = `${SP}/${dl.suggestedFilename()}`; await dl.saveAs(arq);
+  console.log('backup:', dl.suggestedFilename(), require('fs').statSync(arq).size, 'bytes');
+
+  // apagar mês
+  p.once('dialog', (d) => d.accept());
+  await p.click('#apagar-mes');
+  await p.waitForSelector('#vazio:not([hidden])', { state: 'attached' }).catch(() => {});
+  await p.click('.abas [data-aba=painel]');
+  assert(await p.locator('#vazio').isVisible(), 'vazio após apagar');
+
+  // restaurar backup
+  await p.click('.abas [data-aba=dados]');
+  await p.setInputFiles('#backup-arq', arq);
+  await p.waitForFunction(() => /restaurado/.test(document.getElementById('dados-msg').textContent));
+  await p.click('.abas [data-aba=painel]');
+  assert(await cat('Família') && await cat('Padaria'), 'restaurado com categorias');
+  assert.equal(await p.locator('#lista li').count(), 51);
+
+  // backup inválido
+  await p.click('.abas [data-aba=dados]');
+  require('fs').writeFileSync(`${SP}/ruim.json`, '{"versao":1,"transacoes":[{"x":1}],"regras":[],"memo":{}}');
+  await p.setInputFiles('#backup-arq', `${SP}/ruim.json`);
+  await p.waitForFunction(() => /inválidas/.test(document.getElementById('dados-msg').textContent));
+  await p.screenshot({ path: `${SP}/dados.png` });
+  console.log('erros:', erros, 'externas:', ext);
+  assert.deepEqual(erros, []); assert.deepEqual(ext, []);
+  await b.close(); servidor.close(); console.log('e2e OK');
+})().catch((e) => { console.error('FALHOU', e.message); process.exit(1); });

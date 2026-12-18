@@ -1,3 +1,4 @@
+import { chaveFav, SEM } from './categorias.js';
 // Cálculos do dashboard (puros, valores em centavos).
 export const ehFatura = (t) => t.tipo === 'PAGAMENTO CARTAO CREDITO';
 export const ehJurosIof = (t) => t.tipo === 'JUROS SALDO UTILIZ' || t.tipo === 'IOF';
@@ -28,3 +29,16 @@ export const maioresGastos = (txs, mes, n = 5) =>
 
 export const comparacaoMensal = (txs) => listaMeses(txs).map((mes) => ({ mes, ...resumo(txs, mes) }));
 export const transacoesDoMes = doMes;
+
+// Favorecidos de gastos ainda sem categoria, agrupados (para o usuário atribuir uma vez).
+export function semCategoria(txs, catDe) {
+  const m = new Map();
+  for (const t of txs.filter(gasto)) {
+    const k = chaveFav(t);
+    if (!k || catDe(t) !== SEM) continue;
+    const x = m.get(k) || { chave: k, nome: t.favorecido, qtd: 0, total: 0 };
+    x.qtd++; x.total -= t.valor;
+    m.set(k, x);
+  }
+  return [...m.values()].sort((a, b) => b.total - a.total);
+}

@@ -21,6 +21,44 @@
     <h2>Nenhum extrato ainda</h2>
     <p>Importe o extrato do Santander (.md ou .txt). Tudo fica só neste aparelho: nada é enviado para a internet.</p>
   </section>
+  <div id="cats" hidden>
+    <section class="card">
+      <h2>Sem categoria</h2>
+      <p class="nota">Escolha uma vez por favorecido: o app memoriza.</p>
+      <ul id="sem" class="lista"></ul>
+    </section>
+    <section class="card">
+      <h2>Regras por palavra-chave</h2>
+      <ul id="regras" class="lista"></ul>
+      <form id="nova-regra" class="filtros">
+        <input id="kw" type="text" placeholder="Palavra" aria-label="Palavra-chave" required>
+        <input id="catnome" type="text" list="lista-cats" placeholder="Categoria" aria-label="Categoria" required>
+        <button class="botao" type="submit">Adicionar</button>
+      </form>
+    </section>
+    <section class="card">
+      <h2>Memorizados</h2>
+      <ul id="memo" class="lista"></ul>
+    </section>
+    <datalist id="lista-cats"></datalist>
+  </div>
+  <div id="dados" hidden>
+    <section class="card">
+      <h2>Backup</h2>
+      <p class="nota">O arquivo JSON é salvo só no aparelho. Não é enviado a lugar nenhum.</p>
+      <div class="acoes">
+        <button id="exportar" class="botao" type="button">Exportar backup</button>
+        <label class="botao sec" for="backup-arq">Importar backup</label>
+        <input id="backup-arq" type="file" accept=".json,application/json" hidden>
+      </div>
+      <p id="dados-msg" class="nota" role="status"></p>
+    </section>
+    <section class="card">
+      <h2>Apagar</h2>
+      <p class="nota" id="dados-resumo"></p>
+      <button id="apagar-mes" class="botao perigo" type="button" hidden></button>
+    </section>
+  </div>
   <div id="painel" hidden>
     <section class="card hero">
       <p class="rotulo">Saldo do mês</p>
@@ -55,6 +93,11 @@
     </section>
   </div>
 </main>
+<nav class="abas" aria-label="Seções">
+  <button type="button" data-aba="painel">Painel</button>
+  <button type="button" data-aba="cats">Categorias</button>
+  <button type="button" data-aba="dados">Dados</button>
+</nav>
 <script type="module" src="src/app.js"></script>
 </body>
 </html>
