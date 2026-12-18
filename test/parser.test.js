@@ -88,3 +88,9 @@ test('sem mês/ano no título, nada é importado (evita datas lixo)', () => {
   assert.equal(x.transacoes.length, 0);
   assert.ok(x.avisos.some((a) => a.includes('Mês/ano')));
 });
+
+test('espaços diferentes (PDF x .md) geram exatamente os mesmos ids', () => {
+  const comoPdf = texto.replace(/(?<=\S) (?=\S)/g, '  ').replace(/^ +/gm, '');
+  assert.deepEqual(parseExtrato(comoPdf).transacoes.map((t) => t.id), r.transacoes.map((t) => t.id));
+  assert.deepEqual(parseExtrato(comoPdf).avisos, []);
+});

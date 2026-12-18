@@ -194,8 +194,11 @@ async function importar(arquivos) {
   const avisos = [];
   let todas = st.txs;
   for (const f of arquivos) {
-    if (/\.pdf$/i.test(f.name)) { avisos.push(`${f.name}: PDF ainda não é suportado, use .md ou .txt.`); continue; }
-    const r = parseExtrato(await f.text());
+    let texto;
+    try {
+      texto = /\.pdf$/i.test(f.name) ? await (await import('./pdf.js')).textoDoPdf(await f.arrayBuffer()) : await f.text();
+    } catch { avisos.push(`${f.name}: não consegui ler o PDF (protegido por senha ou danificado?).`); continue; }
+    const r = parseExtrato(texto);
     r.avisos.forEach((a) => avisos.push(`${f.name}: ${a}`));
     if (r.transacoes.length) {
       todas = mesclar(todas, r.transacoes);
@@ -216,6 +219,8 @@ $('filtro').addEventListener('change', (e) => { st.filtro = e.target.value; rend
 document.querySelector('.abas').addEventListener('click', (e) => {
   if (e.target.dataset.aba) { st.aba = e.target.dataset.aba; mostrar(); }
 });
+
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // só guarda os arquivos do app
 
 (async () => {
   try {

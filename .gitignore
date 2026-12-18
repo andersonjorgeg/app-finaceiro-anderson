@@ -4,3 +4,6 @@ dados-reais/
 *.pdf
 backup*.json
 node_modules/
+
+# exceção: PDF fictício de teste
+!test/fixtures/*.pdf

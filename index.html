@@ -6,6 +6,9 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; object-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="color-scheme" content="light dark">
 <title>Meu caixa</title>
+<meta name="theme-color" content="#1b1915">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
 <link rel="stylesheet" href="css/app.css">
 </head>
 <body>
@@ -13,13 +16,13 @@
   <h1>meu caixa</h1>
   <select id="mes" aria-label="Mês" hidden></select>
   <label class="botao" for="arquivo">Importar</label>
-  <input id="arquivo" type="file" accept=".md,.txt,text/plain" multiple hidden>
+  <input id="arquivo" type="file" accept=".md,.txt,.pdf,text/plain,application/pdf" multiple hidden>
 </header>
 <main>
   <div id="avisos"></div>
   <section id="vazio" class="card vazio" hidden>
     <h2>Nenhum extrato ainda</h2>
-    <p>Importe o extrato do Santander (.md ou .txt). Tudo fica só neste aparelho: nada é enviado para a internet.</p>
+    <p>Importe o extrato do Santander (PDF, .md ou .txt). Tudo fica só neste aparelho: nada é enviado para a internet.</p>
   </section>
   <div id="cats" hidden>
     <section class="card">

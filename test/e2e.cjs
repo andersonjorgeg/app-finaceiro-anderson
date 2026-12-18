@@ -3,7 +3,7 @@ const { chromium, devices } = require('playwright');
 const http = require('http'), fs = require('fs'), path = require('path'), os = require('os');
 const RAIZ = path.join(__dirname, '..');
 const SP = fs.mkdtempSync(path.join(os.tmpdir(), 'e2e-'));
-const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json' };
+const TIPOS = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.css': 'text/css', '.json': 'application/json' };
 const servidor = http.createServer((q, r) => {
   const f = path.join(RAIZ, q.url === '/' ? 'index.html' : decodeURIComponent(q.url.split('?')[0]));
   if (!f.startsWith(RAIZ) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); }
@@ -72,5 +72,28 @@ const assert = require('assert');
   await p.screenshot({ path: `${SP}/dados.png` });
   console.log('erros:', erros, 'externas:', ext);
   assert.deepEqual(erros, []); assert.deepEqual(ext, []);
+
+  // --- PDF + offline + privacidade (contexto novo, só para este teste) ---
+  const ctx2 = await b.newContext({ ...devices['Pixel 7'] });
+  const reqs = [], logs = [];
+  ctx2.on('request', (r) => { if (!r.url().startsWith('http://localhost:8765')) reqs.push(r.url()); }); // inclui service worker
+  const q = await ctx2.newPage();
+  q.on('console', (m) => ['error', 'warning'].includes(m.type()) && logs.push(`${m.type()}: ${m.text()}`));
+  q.on('pageerror', (e) => logs.push(String(e)));
+  await q.goto('http://localhost:8765/index.html');
+  await q.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  for (const u of ['manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png']) {
+    assert((await q.request.get('http://localhost:8765/' + u)).ok(), 'falta ' + u);
+  }
+  await ctx2.setOffline(true);
+  await q.reload();
+  await q.setInputFiles('#arquivo', path.join(RAIZ, 'test/fixtures/extrato-ficticio-2026-01-janeiro.pdf'));
+  await q.waitForSelector('#painel:not([hidden])', { timeout: 30000 });
+  assert.equal(await q.locator('#lista li').count(), 51, 'PDF deu 51 transações');
+  assert.equal(await q.locator('#avisos .aviso').count(), 0, 'PDF sem avisos (saldo confere)');
+  assert(/477,85/.test(await q.locator('#saldo').textContent()), 'saldo do PDF');
+  assert.equal(q.workers().length, 0, 'pdf.js sem Worker');
+  console.log('PDF offline OK | logs:', logs, '| externas:', reqs);
+  assert.deepEqual(reqs, []); assert.deepEqual(logs, []);
   await b.close(); servidor.close(); console.log('e2e OK');
 })().catch((e) => { console.error('FALHOU', e.message); process.exit(1); });

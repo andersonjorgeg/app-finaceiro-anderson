@@ -13,7 +13,7 @@ const RE_CABECALHO = /^(Extrato_PF|Pagina:|EXTRATO CONSOLIDADO|[A-Za-zçÇ]+\/\d
 const cents = (s, neg) => (neg ? -1 : 1) * Math.round(parseFloat(s.replace(/\./g, '').replace(',', '.')) * 100);
 
 export function parseExtrato(texto) {
-  const linhas = texto.split(/\r?\n/).map((l) => l.trim());
+  const linhas = texto.split(/\r?\n/).map((l) => l.replace(/\s+/g, ' ').trim()); // PDF e .md dão os mesmos ids
   const avisos = [];
   const t = texto.match(/([A-Za-zçÇ]+)\/(\d{4})/);
   const mesNum = t && MESES[t[1].toLowerCase()];
