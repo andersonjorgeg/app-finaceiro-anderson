@@ -179,10 +179,14 @@ async function mudarCat(e) {
 }
 $('cats').addEventListener('change', mudarCat);
 $('categorias').addEventListener('change', mudarCat);
-$('categorias').addEventListener('toggle', (e) => {
-  const d = e.target.closest('details');
-  if (d) d.open ? st.abertas.add(d.dataset.cat) : st.abertas.delete(d.dataset.cat);
-}, true);
+$('categorias').addEventListener('click', (e) => {
+  const sm = e.target.closest('summary');
+  if (!sm) return;
+  e.preventDefault(); // abre e fecha por aqui, igual em todo navegador
+  const d = sm.parentElement;
+  d.open = !d.open;
+  d.open ? st.abertas.add(d.dataset.cat) : st.abertas.delete(d.dataset.cat);
+});
 $('cats').addEventListener('click', async (e) => {
   const b = e.target.closest('button');
   if (b?.dataset.rmRegra !== undefined) st.regras.splice(+b.dataset.rmRegra, 1);
