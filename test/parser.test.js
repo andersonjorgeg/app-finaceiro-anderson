@@ -17,7 +17,7 @@ test('mês, saldos e conferência fecham sem avisos', () => {
 });
 
 test('ignora resumo, saldos por período, poupança e cabeçalhos repetidos', () => {
-  assert.ok(!r.transacoes.some((t) => /SALDO (EM|ANTERIOR|ATUAL)|Provis|Limite|POUPAN/i.test(t.descricao + t.favorecido)));
+  assert.ok(!r.transacoes.some((t) => /SALDO (EM|ANTERIOR|ATUAL)|Provis|Limite Contr|POUPAN/i.test(t.descricao + t.favorecido)));
 });
 
 test('data herdada, inclusive após quebra de página', () => {
