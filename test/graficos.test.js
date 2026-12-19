@@ -69,3 +69,10 @@ test('graficoLinha: trechos separados por buraco, parte negativa em cor própria
   assert.match(svg, /menor −8/);
   semNaN(svg);
 });
+
+test('graficoRosca: descrição já escapada não abre atributo novo (fictício)', async () => {
+  const { graficoRosca } = await import('../src/graficos.js');
+  const esc = (s) => s.replace(/"/g, '&quot;');
+  const svg = graficoRosca({ fatias: [{ nome: 'x', valor: 1, classe: 's1' }], centro: '1', rotulo: 'g', descricao: esc('A" onmouseover="x') });
+  assert.ok(!/onmouseover="/.test(svg));
+});

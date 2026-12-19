@@ -109,7 +109,7 @@ function render() {
   const fatias = [...top.map((c) => ({ nome: c.categoria, valor: c.total, classe: classeDe.get(c.categoria) })),
     ...(resto.length ? [{ nome: 'Outras', valor: resto.reduce((a, c) => a + c.total, 0), classe: 'neutro2' }] : []),
     ...(semTotal ? [{ nome: SEM, valor: semTotal, classe: 'neutro' }] : [])];
-  $('rosca').innerHTML = graficoRosca({ fatias, centro: new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(totalC / 100), rotulo: 'gastos', descricao: `Gastos por categoria: ${fatias.map((x) => `${x.nome} ${Math.round((x.valor / totalC) * 100)}%`).join(', ')}` });
+  $('rosca').innerHTML = graficoRosca({ fatias, centro: new Intl.NumberFormat('pt-BR', { notation: 'compact', maximumFractionDigits: 1 }).format(totalC / 100), rotulo: 'gastos', descricao: esc(`Gastos por categoria: ${fatias.map((x) => `${x.nome} ${Math.round((x.valor / totalC) * 100)}%`).join(', ')}`) });
   $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span><i class="ponto ${c.categoria === SEM ? 'neutro' : classeDe.get(c.categoria) || 'neutro2'}"></i>${esc(c.categoria)} <small>${totalC ? Math.round((c.total / totalC) * 100) : 0}%</small> ${catsAnt ? (catsAnt.has(c.categoria) ? pilula(c.total, catsAnt.get(c.categoria), false, true) : '<span class="pil igual">novo</span>') : ''}</span><b>${R(c.total)}</b></div>${barra(c.total, totalC, c.categoria === SEM ? 'neutro' : 'c1', medias.get(c.categoria))}</summary>
     <ul class="itens">${gastos.filter((t) => (D.ehFatura(t) ? D.CARTAO : catDe(t)) === c.categoria).map((t) => D.ehFatura(t)
       ? `<li class="tx2"><span class="desc"><b>Pagamento da fatura</b><small>${dm(t.data)} · ${R(-t.valor)}</small></span></li>`
@@ -364,7 +364,7 @@ $('backup-arq').addEventListener('change', async (e) => {
     st.txs = mesclar(st.txs, d.transacoes);
     const tem = new Set(st.regras.map((r) => r.join('\u0000')));
     st.regras = [...st.regras, ...d.regras.filter((r) => !tem.has(r.join('\u0000')))]; // junta, não apaga regras locais
-    st.memo = { ...st.memo, ...d.memo };
+    st.memo = { ...st.memo, ...renormalizarMemo(d.memo) }; // backup antigo: nomes passam pela regra nova
     if (d.saldos) { st.saldos = { ...st.saldos, ...d.saldos }; await gravarConfig('saldos', st.saldos); }
     if (d.inicio) { st.mesCfg = d.inicio; await gravarConfig('mes', st.mesCfg); }
     catDe = criarCategorizador(st.regras, st.memo);

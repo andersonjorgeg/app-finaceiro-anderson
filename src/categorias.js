@@ -1,4 +1,4 @@
-// Categorias: memória por favorecido (o que o usuário atribuiu) vence; depois palavras-chave (começo de palavra).
+// Categorias: memória por favorecido (o que o usuário atribuiu) vence; depois palavras-chave (começo de palavra; até 4 letras, palavra inteira).
 export const SEM = 'Sem categoria';
 export const REGRAS_PADRAO = [
   ['IFOOD', 'Delivery'], ['SUPERMERCADO', 'Mercado'], ['ATACADO', 'Mercado'], ['HORTIFRUTI', 'Mercado'],
@@ -29,7 +29,7 @@ export function mesclarPadrao(regras, vistos) {
 export function criarCategorizador(regras = REGRAS_PADRAO, memo = {}) {
   const res = regras
     .filter(([kw]) => limpo(kw).length > 1) // 1 letra só casaria quase tudo
-    .map(([kw, cat]) => [new RegExp(`\\b${limpo(kw)}`), cat]);
+    .map(([kw, cat]) => [new RegExp(`\\b${limpo(kw)}${limpo(kw).length <= 4 ? '\\b' : ''}`), cat]); // até 4 letras: palavra inteira (LUZ não pega Luzia)
   return (t) => {
     const k = chaveFav(t);
     if (k && memo[k]) return memo[k];

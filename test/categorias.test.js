@@ -114,3 +114,14 @@ test('backup guarda e valida os saldos dos extratos (fictício)', () => {
   assert.deepEqual(lerBackup(exportar([], [], {}, undefined, { '2026-01': { ini: 100, fim: 200 } })).saldos, { '2026-01': { ini: 100, fim: 200 } });
   assert.throws(() => lerBackup(exportar([], [], {}, undefined, { janeiro: { ini: 1, fim: 2 } })), /saldos inválidos/);
 });
+
+test('palavra curta casa só como palavra inteira; backup antigo é convertido (fictício)', () => {
+  const c = criarCategorizador();
+  const t = (favorecido, descricao = 'PIX ENVIADO') => ({ favorecido, descricao });
+  assert.equal(c(t('Luzia Souza Lima')), SEM);
+  assert.equal(c(t('Luzimar Alves')), SEM);
+  assert.equal(c(t('', 'PAGAMENTO CONTA LUZ EM CANAIS')), 'Contas');
+  assert.equal(c(t('', 'PAGAMENTO DARF EM CANAIS')), 'Impostos');
+  assert.equal(c(t('Darfino Silva')), SEM);
+  assert.equal(c(t('SUPERMERCADO EXEMPLO')), 'Mercado', 'palavra longa continua casando no começo');
+});

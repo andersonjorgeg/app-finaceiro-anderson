@@ -21,12 +21,8 @@ button.botao, .botao { background: var(--tinta); color: var(--pagina); border-co
 .rotulo { margin: 0; font-size: .85rem; color: var(--suave); }
 .grande { margin: 2px 0 12px; font: 700 2.4rem/1.1 var(--serif); letter-spacing: -.02em; }
 .num { margin: 2px 0 0; font: 600 1.25rem var(--serif); }
-.duo { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; border-top: 1px solid var(--linha); padding-top: 12px; }
 .nota { margin: 4px 0 0; font-size: .85rem; color: var(--suave); }
 .pos { color: var(--ok); } .neg { color: var(--tinta); } .crit { color: var(--crit); }
-.juros { border-left: 6px solid var(--crit); }
-.juros .rotulo { color: var(--crit); font-weight: 700; }
-.juros .grande { margin-bottom: 0; }
 .vazio h2 { font: 700 1.3rem var(--serif); text-transform: none; letter-spacing: 0; color: var(--tinta); }
 .aviso { margin: 0; padding: 10px 14px; border-radius: 12px; border: 1px solid var(--crit); font-size: .9rem; }
 .barras, .lista { list-style: none; margin: 0; padding: 0; }
