@@ -150,3 +150,12 @@ export function saldoDiario(txs, saldos) {
   for (const [iso, v] of porDia) valores[indiceDia(t0, iso)] = v;
   return { t0, valores };
 }
+
+// Meses seguidos em que o saldo final de um não é o saldo inicial do próximo (falta extrato ou lançamento).
+export function saldosQueNaoFecham(saldos) {
+  const ms = Object.keys(saldos).sort();
+  return ms.flatMap((m, i) => {
+    const prox = ms[i + 1];
+    return prox && prox === proximoMes(m) && saldos[m].fim !== saldos[prox].ini ? [{ de: m, para: prox, fim: saldos[m].fim, ini: saldos[prox].ini }] : [];
+  });
+}

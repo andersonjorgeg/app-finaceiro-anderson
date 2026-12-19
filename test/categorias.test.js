@@ -90,6 +90,7 @@ test('normNome agrupa variantes: acento, pontuação, caixa e sufixo de empresa 
   assert.equal(new Set(v.map(normNome)).size, 1);
   assert.equal(normNome('Mercado São José Ltda.'), 'MERCADO SAO JOSE');
   assert.equal(normNome('LTDA'), 'LTDA', 'só o sufixo: mantém o nome');
+  assert.notEqual(normNome('Ana Paula Sá'), normNome('Ana Paula'), 'Sá é sobrenome, não sufixo');
 });
 
 test('MERCADO cai em Mercado, mas MERCADO LIVRE não (fictício)', () => {

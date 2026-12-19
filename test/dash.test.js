@@ -83,3 +83,9 @@ test('saldoDiario: saldo real = saldo inicial + lançamentos do dia, com buraco 
   assert.equal(v('2026-03-01'), 150);
   assert.equal(D.saldoDiario([], {}).t0, null);
 });
+
+test('saldosQueNaoFecham: avisa só quando o mês seguinte começa com outro saldo (fictício)', () => {
+  assert.deepEqual(D.saldosQueNaoFecham({ '2026-01': { ini: 0, fim: 500 }, '2026-02': { ini: 500, fim: 900 } }), []);
+  assert.deepEqual(D.saldosQueNaoFecham({ '2026-01': { ini: 0, fim: 500 }, '2026-02': { ini: 400, fim: 900 } }), [{ de: '2026-01', para: '2026-02', fim: 500, ini: 400 }]);
+  assert.deepEqual(D.saldosQueNaoFecham({ '2026-01': { ini: 0, fim: 500 }, '2026-03': { ini: 1, fim: 2 } }), [], 'mês no meio sem extrato: não compara');
+});

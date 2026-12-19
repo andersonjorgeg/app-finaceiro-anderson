@@ -9,8 +9,8 @@ export const REGRAS_PADRAO = [
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 // Texto comparável: sem acento, caixa alta, sem pontuação e com espaços únicos ("S/A" vira "S A").
 const limpo = (s) => norm(s).replace(/[^A-Z0-9]+/g, ' ').trim();
-const SUFIXOS = /\s(LTDA|EIRELI|EPP|MEI|ME|CIA|S A|SA)$/;
-// Nome do favorecido normalizado para agrupar variantes: sem acento/pontuação e sem sufixo de empresa (LTDA, S/A, ME…).
+const SUFIXOS = /\s(LTDA|EIRELI|EPP|MEI|S A)$/; // "SA" e "ME" sozinhos ficam: podem ser sobrenome (Sá)
+// Nome do favorecido normalizado para agrupar variantes: sem acento/pontuação e sem sufixo de empresa (LTDA, S/A…).
 export function normNome(s) {
   let n = limpo(s || '');
   for (let ant = ''; ant !== n;) { ant = n; n = n.replace(SUFIXOS, ''); }

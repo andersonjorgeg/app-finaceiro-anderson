@@ -188,6 +188,7 @@ function renderGraficos() {
       <p class="legenda"><span class="chave s1"></span>Positivo <span class="chave negativo"></span>Negativo (limite da conta)</p>
       ${graficoLinha({ ...L, faixas, descricao: 'Saldo da conta no fim de cada dia' })}
       <p class="dica" id="dica-linha" aria-live="polite">Saldo no fim de cada dia, com os meses financeiros ao fundo. Toque no gráfico para ver um dia.</p>
+      ${D.saldosQueNaoFecham(st.saldos).map((x) => `<p class="aviso"><span aria-hidden="true">⚠</span> O saldo final de ${abrev(x.de)} (${esc(R(x.fim))}) não é igual ao inicial de ${abrev(x.para)} (${esc(R(x.ini))}). Confira se falta algum extrato ou lançamento.</p>`).join('')}
       ${faltam.length ? `<p class="nota">Sem saldo guardado de ${faltam.map((m) => abrev(m)).join(', ')}: importe esses extratos de novo para completar a linha.</p>` : ''}
       ${tabela(['Mês', 'Menor saldo', 'Saldo final'], linhas)}</section>`;
   };
@@ -434,12 +435,14 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     st.txs = await lerTodas();
     st.regras = (await lerConfig('regras')) ?? st.regras;
     st.saldos = (await lerConfig('saldos')) ?? {};
-    const m2 = renormalizarMemo((await lerConfig('memo')) ?? {}); // nomes antigos passam pela regra nova de agrupamento
-    st.memo = m2;
-    const p = mesclarPadrao(st.regras, (await lerConfig('padraoVistos')) ?? []); // regras padrão novas entram sem apagar as suas
+    const memoSalvo = (await lerConfig('memo')) ?? {};
+    st.memo = renormalizarMemo(memoSalvo); // nomes antigos passam pela regra nova de agrupamento
+    const vistos = (await lerConfig('padraoVistos')) ?? [];
+    const p = mesclarPadrao(st.regras, vistos); // regras padrão novas entram sem apagar as suas
+    // só grava o que mudou
     if (p.regras.length !== st.regras.length) { st.regras = p.regras; await gravarConfig('regras', st.regras); }
-    await gravarConfig('padraoVistos', p.vistos);
-    await gravarConfig('memo', st.memo);
+    if (JSON.stringify(p.vistos) !== JSON.stringify(vistos)) await gravarConfig('padraoVistos', p.vistos);
+    if (JSON.stringify(st.memo) !== JSON.stringify(memoSalvo)) await gravarConfig('memo', st.memo);
     const m = await lerConfig('mes');
     if (m) st.mesCfg = { ...D.MES_PADRAO, ...m, ajustes: { ...m.ajustes } };
     catDe = criarCategorizador(st.regras, st.memo);

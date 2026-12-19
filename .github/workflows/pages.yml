@@ -32,6 +32,7 @@ jobs:
         run: |
           mkdir _site
           cp -r index.html manifest.webmanifest sw.js css src vendor icons _site/
+          sed -i "s/caixa-v1/caixa-${GITHUB_SHA::7}/" _site/sw.js   # cache novo a cada publicação: arquivo removido não fica para trás
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site
