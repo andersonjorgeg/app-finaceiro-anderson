@@ -145,3 +145,5 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .rosca .rc-val { fill: var(--tinta); font: 700 4.4px var(--serif, serif); }
 .rosca .rc-rot { fill: var(--suave); font: 2.6px system-ui, sans-serif; }
 .ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c, var(--neutro2)); }
+.toast { flex-wrap: wrap; justify-content: flex-end; }
+.toast #toast-txt { flex: 1 1 100%; }

@@ -126,3 +126,17 @@ test('palavra curta casa só como palavra inteira; backup antigo é convertido (
   assert.equal(c(t('Darfino Silva')), SEM);
   assert.equal(c(t('SUPERMERCADO EXEMPLO')), 'Mercado', 'palavra longa continua casando no começo');
 });
+
+test('categoria de um lançamento só vale mais que memorizado e regras (fictício)', () => {
+  const a = { id: 'a', favorecido: 'Monique Duarte', descricao: 'PIX ENVIADO' };
+  const b = { id: 'b', favorecido: 'Monique Duarte', descricao: 'PIX ENVIADO' };
+  const c = criarCategorizador([], { [chaveFav(a)]: 'Uber' }, { b: 'Família' });
+  assert.equal(c(a), 'Uber');
+  assert.equal(c(b), 'Família', 'só o lançamento b mudou');
+});
+
+test('backup guarda e valida categorias por lançamento (fictício)', () => {
+  const t = exportar([], [], {}, undefined, undefined, { x: 'Família' });
+  assert.deepEqual(lerBackup(t).catTx, { x: 'Família' });
+  assert.throws(() => lerBackup(exportar([], [], {}, undefined, undefined, { x: 3 })), /por lançamento inválidas/);
+});

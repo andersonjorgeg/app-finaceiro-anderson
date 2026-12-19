@@ -26,11 +26,13 @@ export function mesclarPadrao(regras, vistos) {
   return { regras: [...regras, ...novas.map((r) => [...r])], vistos: REGRAS_PADRAO.map((r) => limpo(r[0])) };
 }
 
-export function criarCategorizador(regras = REGRAS_PADRAO, memo = {}) {
+// catTx: categoria escolhida para um lançamento só (por id). Vale mais que tudo.
+export function criarCategorizador(regras = REGRAS_PADRAO, memo = {}, catTx = {}) {
   const res = regras
     .filter(([kw]) => limpo(kw).length > 1) // 1 letra só casaria quase tudo
     .map(([kw, cat]) => [new RegExp(`\\b${limpo(kw)}${limpo(kw).length <= 4 ? '\\b' : ''}`), cat]); // até 4 letras: palavra inteira (LUZ não pega Luzia)
   return (t) => {
+    if (t.id && catTx[t.id]) return catTx[t.id];
     const k = chaveFav(t);
     if (k && memo[k]) return memo[k];
     const texto = limpo(`${t.favorecido} ${t.descricao}`);

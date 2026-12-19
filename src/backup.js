@@ -2,7 +2,7 @@
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const str = (x) => typeof x === 'string';
 
-export const exportar = (transacoes, regras, memo, inicio, saldos) => JSON.stringify({ versao: 1, transacoes, regras, memo, inicio, saldos });
+export const exportar = (transacoes, regras, memo, inicio, saldos, catTx) => JSON.stringify({ versao: 1, transacoes, regras, memo, inicio, saldos, catTx });
 
 export function lerBackup(texto) {
   let d;
@@ -22,6 +22,9 @@ export function lerBackup(texto) {
   const sd = d.saldos;
   if (sd !== undefined && !(sd && typeof sd === 'object' && Object.entries(sd).every(([k, v]) => /^\d{4}-\d{2}$/.test(k) && Number.isInteger(v?.ini) && Number.isInteger(v?.fim)))) {
     throw new Error('Backup com saldos inválidos.');
+  }
+  if (d.catTx !== undefined && !(d.catTx && typeof d.catTx === 'object' && Object.entries(d.catTx).every(([k, v]) => str(k) && str(v)))) {
+    throw new Error('Backup com categorias por lançamento inválidas.');
   }
   return d;
 }

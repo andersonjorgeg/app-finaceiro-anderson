@@ -43,15 +43,19 @@ const assert = require('assert');
   await p.reload(); await p.waitForSelector('#painel:not([hidden])');
   assert(await cat('Família') && await cat('Padaria'), 'persistiu');
 
-  // abrir a categoria no Painel e mover um lançamento para outra categoria
+  // abrir a categoria no Painel e mudar só um lançamento (os outros do mesmo favorecido ficam)
   await p.click('#categorias summary:has-text("Família")');
-  await p.selectOption('#categorias details[data-cat="Família"] select[data-chave="MARCOS VINICIUS PIRES"]', 'Padaria');
-  await p.waitForFunction(() => document.querySelector('#categorias details[data-cat="Padaria"] select[data-chave="MARCOS VINICIUS PIRES"]'));
-  assert(/R\$\s?78,00/.test(await cat('Família')), 'Família ficou só com a Ana');
+  const antes = await cat('Família');
+  await p.selectOption('#categorias details[data-cat="Família"] li:has-text("Marcos Vinicius Pires") select >> nth=0', 'Padaria');
+  await p.waitForFunction(() => document.querySelector('#categorias details[data-cat="Padaria"] li small')?.textContent.includes('só este'));
+  assert(await cat('Família') !== antes, 'Família mudou');
   await p.screenshot({ path: `${SP}/painel-cat.png`, fullPage: true });
-  await p.click('#categorias summary:has-text("Padaria")');
-  await p.selectOption('#categorias details[data-cat="Padaria"] select[data-chave="MARCOS VINICIUS PIRES"]', 'Família');
-  await p.waitForFunction(() => document.querySelector('#categorias details[data-cat="Família"] select[data-chave="MARCOS VINICIUS PIRES"]'));
+  // "Aplicar a todos" e depois "Desfazer"
+  await p.click('#toast-extra');
+  await p.waitForFunction(() => /Todos de/.test(document.getElementById('toast-txt').textContent));
+  assert(/R\$\s?78,00/.test(await cat('Família')), 'Família ficou só com a Ana');
+  await p.click('#toast-desfazer');
+  await p.waitForFunction(() => document.querySelector('#categorias details[data-cat="Família"] li:has(b)') !== null);
 
   // exportar
   await p.click('.abas [data-aba=dados]');

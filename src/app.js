@@ -15,7 +15,7 @@ const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 const $ = (id) => document.getElementById(id);
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const aviso = (texto) => `<p class="aviso"><span aria-hidden="true">⚠</span> ${esc(texto)}</p>`;
-const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, saldos: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
+const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, catTx: {}, saldos: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
 let catDe = criarCategorizador();
 
 // Larguras via CSSOM (a CSP proíbe style="" no HTML).
@@ -113,9 +113,9 @@ function render() {
   $('categorias').innerHTML = cats.map((c) => `<li><details data-cat="${esc(c.categoria)}"${st.abertas.has(c.categoria) ? ' open' : ''}><summary><div class="lin"><span><i class="ponto ${c.categoria === SEM ? 'neutro' : classeDe.get(c.categoria) || 'neutro2'}"></i>${esc(c.categoria)} <small>${totalC ? Math.round((c.total / totalC) * 100) : 0}%</small> ${catsAnt ? (catsAnt.has(c.categoria) ? pilula(c.total, catsAnt.get(c.categoria), false, true) : '<span class="pil igual">novo</span>') : ''}</span><b>${R(c.total)}</b></div>${barra(c.total, totalC, c.categoria === SEM ? 'neutro' : 'c1', medias.get(c.categoria))}</summary>
     <ul class="itens">${gastos.filter((t) => (D.ehFatura(t) ? D.CARTAO : catDe(t)) === c.categoria).map((t) => D.ehFatura(t)
       ? `<li class="tx2"><span class="desc"><b>Pagamento da fatura</b><small>${dm(t.data)} · ${R(-t.valor)}</small></span></li>`
-      : `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)} · <u>${esc(c.categoria)} ▾</u></small></span>
-      <select data-chave="${esc(chaveFav(t))}" aria-label="Categoria de ${esc(t.favorecido || t.descricao)}">${opcoesCat(c.categoria)}</select></li>`).join('')}</ul>
-    <p class="nota">${c.categoria === D.CARTAO ? 'É o valor pago da fatura. As compras do cartão não aparecem no extrato da conta.' : 'Toque no nome para mudar a categoria. Vale para todos os lançamentos iguais a esse.'}</p></details></li>`).join('');
+      : `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)} · <u>${esc(c.categoria)} ▾</u>${st.catTx[t.id] ? ' · só este' : ''}</small></span>
+      <select data-id="${esc(t.id)}" aria-label="Categoria deste lançamento de ${esc(t.favorecido || t.descricao)}">${opcoesCat(c.categoria)}</select></li>`).join('')}</ul>
+    <p class="nota">${c.categoria === D.CARTAO ? 'É o valor pago da fatura. As compras do cartão não aparecem no extrato da conta.' : 'Toque num lançamento para mudar a categoria só dele. Depois você pode aplicar a todos do mesmo nome.'}</p></details></li>`).join('');
   $('leg-cat').textContent = [catsAnt && '▲▼ vs mês anterior', medias.size && 'tracejado = média dos últimos meses', 'barra cheia = todos os gastos do mês', 'toque para abrir'].filter(Boolean).join(' · ');
 
   const comp = D.comparacaoMensal(st.vis);
@@ -240,46 +240,77 @@ function renderCats() {
     || (st.txs.length ? `<li class="nota">${q ? 'Nenhum favorecido com esse nome.' : 'Tudo categorizado.'}</li>` : '<li class="nota">Importe seu primeiro extrato para classificar os gastos. <label class="botao" for="arquivo">Importar extrato</label></li>');
   $('regras').innerHTML = st.regras.map(([kw, cat], i) => `<li class="tx2"><span class="desc"><b>${esc(kw)}</b><small>→ ${esc(cat)}</small></span>
     <button class="x" type="button" data-rm-regra="${i}" aria-label="Remover regra ${esc(kw)}">×</button></li>`).join('');
+  const nTx = Object.keys(st.catTx).length;
+  $('cat-tx-resumo').innerHTML = nTx ? `${nTx} lançamento${nTx === 1 ? '' : 's'} com categoria própria. <button class="botao sec" type="button" id="cat-tx-limpar">Voltar ao automático</button>` : '';
   $('memo').innerHTML = Object.entries(st.memo).map(([k, cat]) => `<li class="tx2"><span class="desc"><b>${esc(k)}</b><small>→ ${esc(cat)}</small></span>
     <button class="x" type="button" data-rm-memo="${esc(k)}" aria-label="Esquecer ${esc(k)}">×</button></li>`).join('')
     || '<li class="nota">Nenhum ainda.</li>';
 }
 
 async function salvarCats() {
-  catDe = criarCategorizador(st.regras, st.memo);
+  catDe = criarCategorizador(st.regras, st.memo, st.catTx);
   render();
-  try { await gravarConfig('regras', st.regras); await gravarConfig('memo', st.memo); }
+  try { await gravarConfig('regras', st.regras); await gravarConfig('memo', st.memo); await gravarConfig('catTx', st.catTx); }
   catch { $('avisos').innerHTML = aviso('Não consegui salvar as categorias neste aparelho.'); }
 }
 
 async function mudarCat(e) {
-  const chave = e.target.dataset.chave;
-  if (!chave || !e.target.value) return;
+  const { chave, id } = e.target.dataset;
+  if ((!chave && !id) || !e.target.value) return;
   let cat = e.target.value;
   if (cat === '__nova') {
     cat = (prompt('Nome da nova categoria') || '').trim();
     if (!cat) { e.target.value = ''; return; }
   }
-  avisarMudanca(chave, st.memo[chave], cat);
+  if (id) { await mudarUm(id, cat); return; }
+  const antes = st.memo[chave];
   st.memo[chave] = cat;
   await salvarCats();
+  avisar(`${chave} agora é ${cat}.`, () => { if (antes === undefined) delete st.memo[chave]; else st.memo[chave] = antes; return salvarCats(); });
 }
 
-// Aviso com "Desfazer" depois de trocar a categoria (some sozinho em 8 s).
-let desfazer = null, tToast;
-function avisarMudanca(chave, antes, cat) {
-  desfazer = { chave, antes };
-  $('toast-txt').textContent = `${chave} agora é ${cat}.`;
+// Muda a categoria de um lançamento só (ex.: nem todo Pix para a mesma pessoa é da mesma categoria).
+async function mudarUm(id, cat) {
+  const t = st.txs.find((x) => x.id === id);
+  if (!t) return;
+  const k = chaveFav(t), nome = (t.favorecido || t.descricao).slice(0, 26);
+  const antesTx = st.catTx[id];
+  st.catTx[id] = cat;
+  await salvarCats();
+  avisar(`Só este lançamento agora é ${cat}.`, () => { if (antesTx === undefined) delete st.catTx[id]; else st.catTx[id] = antesTx; return salvarCats(); }, {
+    rotulo: `Aplicar a todos de ${nome}`,
+    fn: async () => {
+      const antesMemo = st.memo[k];
+      st.memo[k] = cat;
+      delete st.catTx[id];
+      await salvarCats();
+      avisar(`Todos de ${nome} agora são ${cat}.`, () => { if (antesMemo === undefined) delete st.memo[k]; else st.memo[k] = antesMemo; st.catTx[id] = cat; return salvarCats(); });
+    },
+  });
+}
+
+// Aviso com "Desfazer" (e, se houver, uma segunda ação) depois de trocar a categoria; some sozinho em 8 s.
+let acaoDesfazer = null, acaoExtra = null, tToast;
+function avisar(texto, desfazer, extra) {
+  acaoDesfazer = desfazer; acaoExtra = extra?.fn ?? null;
+  $('toast-txt').textContent = texto;
+  $('toast-extra').hidden = !extra;
+  $('toast-extra').textContent = extra?.rotulo ?? '';
   $('toast').hidden = false;
   clearTimeout(tToast);
-  tToast = setTimeout(() => { $('toast').hidden = true; desfazer = null; }, 8000);
+  tToast = setTimeout(() => { $('toast').hidden = true; acaoDesfazer = acaoExtra = null; }, 8000);
 }
 $('toast-desfazer').addEventListener('click', async () => {
-  if (!desfazer) return;
-  if (desfazer.antes === undefined) delete st.memo[desfazer.chave]; else st.memo[desfazer.chave] = desfazer.antes;
-  desfazer = null;
+  const f = acaoDesfazer;
+  acaoDesfazer = acaoExtra = null;
   $('toast').hidden = true;
-  await salvarCats();
+  if (f) await f();
+});
+$('toast-extra').addEventListener('click', async () => {
+  const f = acaoExtra;
+  acaoDesfazer = acaoExtra = null;
+  $('toast').hidden = true;
+  if (f) await f();
 });
 document.addEventListener('click', (e) => { const li = e.target.closest('#lista .tx, #maiores .tx'); if (li) li.classList.toggle('aberta'); });
 $('cats').addEventListener('change', mudarCat);
@@ -297,6 +328,11 @@ $('cats').addEventListener('click', async (e) => {
   if (b?.dataset.rmRegra !== undefined) st.regras.splice(+b.dataset.rmRegra, 1);
   else if (b?.dataset.rmMemo !== undefined) delete st.memo[b.dataset.rmMemo];
   else return;
+  await salvarCats();
+});
+$('cat-tx-resumo').addEventListener('click', async (e) => {
+  if (e.target.id !== 'cat-tx-limpar' || !confirm('Voltar todos os lançamentos com categoria própria para o automático?')) return;
+  st.catTx = {};
   await salvarCats();
 });
 $('busca-sem').addEventListener('input', renderCats);
@@ -349,7 +385,7 @@ $('mes-inicios').addEventListener('click', (e) => {
 
 $('exportar').addEventListener('click', () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([exportar(st.txs, st.regras, st.memo, st.mesCfg, st.saldos)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([exportar(st.txs, st.regras, st.memo, st.mesCfg, st.saldos, st.catTx)], { type: 'application/json' }));
   a.download = `backup-financeiro-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -366,9 +402,10 @@ $('backup-arq').addEventListener('change', async (e) => {
     const tem = new Set(st.regras.map((r) => r.join('\u0000')));
     st.regras = [...st.regras, ...d.regras.filter((r) => !tem.has(r.join('\u0000')))]; // junta, não apaga regras locais
     st.memo = { ...st.memo, ...renormalizarMemo(d.memo) }; // backup antigo: nomes passam pela regra nova
+    if (d.catTx) { st.catTx = { ...st.catTx, ...d.catTx }; await gravarConfig('catTx', st.catTx); }
     if (d.saldos) { st.saldos = { ...st.saldos, ...d.saldos }; await gravarConfig('saldos', st.saldos); }
     if (d.inicio) { st.mesCfg = d.inicio; await gravarConfig('mes', st.mesCfg); }
-    catDe = criarCategorizador(st.regras, st.memo);
+    catDe = criarCategorizador(st.regras, st.memo, st.catTx);
     await gravar(d.transacoes);
     await gravarConfig('regras', st.regras);
     await gravarConfig('memo', st.memo);
@@ -382,6 +419,8 @@ $('apagar-mes').addEventListener('click', async () => {
   const ids = st.txs.filter((t) => t.data.startsWith(ym)).map((t) => t.id);
   if (!ids.length || !confirm(`Apagar as ${ids.length} transações do extrato de ${nomeMes(ym)} deste aparelho?`)) return;
   await apagar(ids);
+  ids.forEach((i) => delete st.catTx[i]);
+  await gravarConfig('catTx', st.catTx);
   st.txs = st.txs.filter((t) => !t.data.startsWith(ym));
   delete st.saldos[ym];
   await gravarConfig('saldos', st.saldos);
@@ -435,6 +474,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     st.txs = await lerTodas();
     st.regras = (await lerConfig('regras')) ?? st.regras;
     st.saldos = (await lerConfig('saldos')) ?? {};
+    st.catTx = (await lerConfig('catTx')) ?? {};
     const memoSalvo = (await lerConfig('memo')) ?? {};
     st.memo = renormalizarMemo(memoSalvo); // nomes antigos passam pela regra nova de agrupamento
     const vistos = (await lerConfig('padraoVistos')) ?? [];
@@ -445,7 +485,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (JSON.stringify(st.memo) !== JSON.stringify(memoSalvo)) await gravarConfig('memo', st.memo);
     const m = await lerConfig('mes');
     if (m) st.mesCfg = { ...D.MES_PADRAO, ...m, ajustes: { ...m.ajustes } };
-    catDe = criarCategorizador(st.regras, st.memo);
+    catDe = criarCategorizador(st.regras, st.memo, st.catTx);
   } catch { $('avisos').innerHTML = aviso('Não consegui abrir o armazenamento do aparelho.'); }
   render();
 })();
