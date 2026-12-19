@@ -13,7 +13,7 @@ Dados financeiros e pessoais nunca saem do celular.
 - IndexedDB é por endereço (`usuario.github.io`): não publique outro site com JS no mesmo usuário do GitHub Pages.
 
 ## Telas
-- **Painel:** faixa de meses no topo, saldo e frase do mês, cartões (Entradas, Gastos com fatura, Juros + IOF) com comparação ao mês anterior, rosca e lista de gastos por categoria, maiores gastos e lista de lançamentos com busca e filtro.
+- **Painel:** faixa de meses no topo, saldo e frase do mês, cartões (Entradas, Gastos com fatura, Juros + IOF) com comparação ao mês anterior, lista de gastos por categoria (barras com % do total), maiores gastos e lista de lançamentos com busca e filtro.
 - **Dashboard:** gráficos mês a mês (entradas e gastos, saldo da conta dia a dia, saldo do mês, gastos por categoria, juros + IOF). Eixo parado e colunas que rolam para o lado; cada gráfico tem "Ver como tabela".
 - **Categorias:** favorecidos sem categoria (com busca e contador), regras por palavra-chave e categorias memorizadas.
 - **Dados:** backup JSON (exportar e importar), início do mês financeiro e apagar um extrato.
@@ -25,7 +25,7 @@ Tocar numa categoria do Painel mostra os lançamentos dela; tocar num lançament
 - `src/pdf.js`: texto do PDF com o pdf.js em `vendor/pdfjs` (6.5.438, Apache-2.0, sem Worker para ficar sob a CSP).
 - `src/categorias.js`: regras padrão e suas. O nome do favorecido é normalizado (sem acento, pontuação e sufixo LTDA/S/A) para agrupar variantes. A categoria que você escolhe vale mais que as regras.
 - `src/dash.js`: contas do painel e dos gráficos. A fatura do cartão entra nos gastos como a categoria "Cartão de crédito" (o extrato da conta só mostra o valor pago, não as compras do cartão).
-- `src/graficos.js`: gráficos em SVG (colunas, linha e rosca), sem biblioteca. Cores por classe CSS, claro e escuro.
+- `src/graficos.js`: gráficos em SVG (colunas e linha), sem biblioteca. Cores por classe CSS, claro e escuro.
 - `src/backup.js`, `src/store.js`, `src/app.js`: backup, IndexedDB e tela.
 - Ao importar, o app guarda também o saldo inicial e final de cada extrato (para a linha do saldo da conta). Esses saldos entram no backup.
 

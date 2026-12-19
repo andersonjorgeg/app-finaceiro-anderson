@@ -138,12 +138,5 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .faixa-meses button { flex: none; font: inherit; font-size: .9rem; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--linha); background: var(--card); color: var(--tinta); cursor: pointer; }
 .faixa-meses button[aria-current=true] { background: var(--tinta); color: var(--pagina); border-color: var(--tinta); font-weight: 700; }
 .faixa-meses button small { opacity: .7; }
-/* rosca de categorias */
-#rosca { display: flex; justify-content: center; margin: 0 0 8px; }
-.rosca { width: 190px; height: 190px; }
-.rosca .fatia { fill: none; stroke-width: 6; stroke: var(--c); }
-.rosca .rc-val { fill: var(--tinta); font: 700 4.4px var(--serif, serif); }
-.rosca .rc-rot { fill: var(--suave); font: 2.6px system-ui, sans-serif; }
-.ponto { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; background: var(--c, var(--neutro2)); }
 .toast { flex-wrap: wrap; justify-content: flex-end; }
 .toast #toast-txt { flex: 1 1 100%; }
