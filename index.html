@@ -66,6 +66,8 @@
       <h2>Início do mês</h2>
       <label class="check"><input id="mes-ativo" type="checkbox"> <span>O mês começa no dia do salário (líquido de vencimento) e leva o nome do mês seguinte</span></label>
       <label class="campo">Dia de reserva, se não achar o salário <input id="mes-reserva" type="number" min="25" max="31" inputmode="numeric"></label>
+      <label class="campo">A fatura do cartão fecha no dia (0 desliga) <input id="fatura-dia" type="number" min="0" max="28" inputmode="numeric"></label>
+      <p class="nota">Pagamento de fatura até esse dia conta no mês; a partir do dia seguinte conta no mês seguinte. O período mostrado no Painel segue o salário.</p>
       <p class="nota">O app usa o primeiro "líquido de vencimento" a partir do dia 25. Se for PL, férias ou 13º, corrija a data abaixo.</p>
       <ul id="mes-inicios" class="lista"></ul>
     </section>

@@ -16,6 +16,7 @@ export function lerBackup(texto) {
   if (!Object.values(d.memo).every(str)) throw new Error('Backup com categorias memorizadas inválidas.');
   const i = d.inicio;
   if (i !== undefined && !(typeof i.ativo === 'boolean' && Number.isInteger(i.reserva) && i.reserva >= 25 && i.reserva <= 31
+    && (i.faturaDia === undefined || (Number.isInteger(i.faturaDia) && i.faturaDia >= 0 && i.faturaDia <= 28))
     && i.ajustes && typeof i.ajustes === 'object' && Object.values(i.ajustes).every((v) => str(v) && ISO.test(v)))) {
     throw new Error('Backup com início de mês inválido.');
   }

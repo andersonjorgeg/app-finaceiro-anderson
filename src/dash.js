@@ -64,7 +64,8 @@ export function serieMensal(txs, catDe, n = 12) {
 }
 
 // ---- Mês financeiro: começa no dia do salário e leva o nome do mês seguinte (salário de 30/01 abre "fevereiro") ----
-export const MES_PADRAO = { ativo: true, reserva: 30, ajustes: {} };
+// faturaDia: dia em que a fatura do cartão fecha (0 = desligado). Pagamento de fatura até esse dia conta no mês; depois, no mês seguinte.
+export const MES_PADRAO = { ativo: true, reserva: 30, faturaDia: 9, ajustes: {} };
 const pad = (n) => String(n).padStart(2, '0');
 const ultimoDia = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
 export const proximoMes = (ym) => (ym.slice(5) === '12' ? `${+ym.slice(0, 4) + 1}-01` : `${ym.slice(0, 5)}${pad(+ym.slice(5) + 1)}`);
@@ -80,11 +81,15 @@ export function inicioDoMes(txs, ym, cfg = MES_PADRAO) {
 }
 
 // Devolve cópias com `mes` = mês financeiro. A partir do início do mês de calendário, a transação já é do mês seguinte.
+// Pagamento de fatura do cartão segue a regra do fechamento: até o dia `faturaDia` é do mês, depois é do mês seguinte.
 export function atribuirMes(txs, cfg = MES_PADRAO) {
-  if (!cfg.ativo) return txs.map((t) => ({ ...t, mes: t.data.slice(0, 7) }));
   const inicios = new Map();
   const ini = (ym) => { if (!inicios.has(ym)) inicios.set(ym, inicioDoMes(txs, ym, cfg).data); return inicios.get(ym); };
-  return txs.map((t) => { const ym = t.data.slice(0, 7); return { ...t, mes: t.data >= ini(ym) ? proximoMes(ym) : ym }; });
+  return txs.map((t) => {
+    const ym = t.data.slice(0, 7);
+    if (cfg.faturaDia && ehFatura(t)) return { ...t, mes: +t.data.slice(8) <= cfg.faturaDia ? ym : proximoMes(ym) };
+    return { ...t, mes: cfg.ativo && t.data >= ini(ym) ? proximoMes(ym) : ym };
+  });
 }
 
 // Mês financeiro incompleto: falta o extrato do mês de calendário anterior ou do próprio mês.

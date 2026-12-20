@@ -351,6 +351,7 @@ function renderDados() {
   $('apagar-sel').hidden = $('apagar-mes').hidden = !yms.length;
   $('mes-ativo').checked = st.mesCfg.ativo;
   $('mes-reserva').value = st.mesCfg.reserva;
+  $('fatura-dia').value = st.mesCfg.faturaDia;
   $('mes-inicios').innerHTML = !st.mesCfg.ativo ? '' : yms.map((ym) => {
     const i = D.inicioDoMes(st.txs, ym, st.mesCfg);
     return `<li class="tx2"><span class="desc"><b>Mês de ${esc(nomeMes(D.proximoMes(ym)))} começa em</b><small>${ORIGEM[i.origem]}</small></span>
@@ -364,6 +365,7 @@ async function salvarMes() {
   try { await gravarConfig('mes', st.mesCfg); } catch { $('avisos').innerHTML = aviso('Não consegui salvar o início do mês neste aparelho.'); }
 }
 $('mes-ativo').addEventListener('change', (e) => { st.mesCfg.ativo = e.target.checked; salvarMes(); });
+$('fatura-dia').addEventListener('change', (e) => { st.mesCfg.faturaDia = Math.min(28, Math.max(0, parseInt(e.target.value, 10) || 0)); salvarMes(); });
 $('mes-reserva').addEventListener('change', (e) => { st.mesCfg.reserva = Math.min(31, Math.max(25, parseInt(e.target.value, 10) || 30)); salvarMes(); });
 $('mes-inicios').addEventListener('change', (e) => {
   const ym = e.target.dataset.ym;

@@ -85,3 +85,23 @@ test('backup guarda e valida o início do mês', () => {
     assert.throws(() => lerBackup(exportar(jan, [], {}, ruim)), /início de mês inválido/);
   }
 });
+
+test('fatura do cartão: até o dia de fechamento conta no mês, depois no mês seguinte (fictício)', () => {
+  const f = (data) => ({ id: data, data, tipo: 'PAGAMENTO CARTAO CREDITO', descricao: 'PAGAMENTO CARTAO CREDITO', favorecido: '', doc: '1', valor: -1000 });
+  const pix = { id: 'p', data: '2026-01-15', tipo: 'PIX ENVIADO', descricao: 'PIX ENVIADO', favorecido: 'X', doc: '2', valor: -500 };
+  const txs = [f('2026-01-09'), f('2026-01-10'), f('2026-01-16'), f('2026-12-20'), pix];
+  const mes = (cfg) => Object.fromEntries(D.atribuirMes(txs, cfg).map((t) => [t.id, t.mes]));
+  const m = mes({ ativo: false, reserva: 30, faturaDia: 9, ajustes: {} });
+  assert.equal(m['2026-01-09'], '2026-01');
+  assert.equal(m['2026-01-10'], '2026-02', 'a partir do dia 10 vai para fevereiro');
+  assert.equal(m['2026-01-16'], '2026-02');
+  assert.equal(m['2026-12-20'], '2027-01', 'vira o ano');
+  assert.equal(m.p, '2026-01', 'só a fatura muda; o resto segue a regra do mês');
+  assert.equal(mes({ ativo: false, reserva: 30, faturaDia: 0, ajustes: {} })['2026-01-16'], '2026-01', 'faturaDia 0 desliga');
+  assert.equal(mes({ ativo: true, reserva: 30, faturaDia: 9, ajustes: {} })['2026-01-16'], '2026-02', 'também com o mês financeiro ligado');
+});
+
+test('backup valida o dia de fechamento da fatura', () => {
+  assert.equal(lerBackup(exportar(jan, [], {}, { ativo: true, reserva: 30, faturaDia: 9, ajustes: {} })).inicio.faturaDia, 9);
+  assert.throws(() => lerBackup(exportar(jan, [], {}, { ativo: true, reserva: 30, faturaDia: 40, ajustes: {} })), /início de mês inválido/);
+});

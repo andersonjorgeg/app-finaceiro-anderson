@@ -33,6 +33,7 @@ Tocar numa categoria do Painel mostra os lançamentos dela; tocar num lançament
 Quem recebe no fim do mês usa esse salário para pagar o mês seguinte. Por isso o mês do app começa no dia do salário e leva o nome do mês seguinte: o salário de 30/01 abre "fevereiro" (30/01 a 27/02).
 - O início é o primeiro "LIQUIDO DE VENCIMENTO" a partir do dia 25. Sem ele, vale o dia de reserva (padrão 30). Em Dados → Início do mês dá para trocar a data de cada mês (útil se o líquido for PL, férias ou 13º) ou desligar a regra.
 - Mês financeiro sem o extrato vizinho aparece como "(parcial)", por exemplo janeiro precisa do extrato de dezembro (a partir do dia do salário).
+- Pagamento de fatura do cartão segue o fechamento (padrão: dia 9, ajustável em Dados): pagamento até o dia 9 conta no mês; do dia 10 em diante conta no mês seguinte. Por isso o saldo do mês pode diferir do dinheiro que saiu da conta no período.
 - O extrato continua sendo guardado por data do calendário. A regra só decide em que mês cada transação aparece (`atribuirMes` em `src/dash.js`).
 
 ## Testes
