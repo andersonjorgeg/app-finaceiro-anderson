@@ -14,7 +14,7 @@ Dados financeiros e pessoais nunca saem do celular.
 
 ## Telas
 - **Painel:** faixa de meses no topo, saldo e frase do mês, cartões (Entradas, Gastos com fatura, Juros + IOF) com comparação ao mês anterior, lista de gastos por categoria (barras com % do total), maiores gastos e lista de lançamentos com busca e filtro.
-- **Dashboard:** gráficos mês a mês (entradas e gastos, saldo da conta dia a dia, saldo do mês, gastos por categoria, juros + IOF). Eixo parado e colunas que rolam para o lado; cada gráfico tem "Ver como tabela".
+- **Dashboard:** gráficos mês a mês (entradas e gastos, saldo da conta dia a dia, saldo do mês, gasto de uma categoria por mês (com seletor de categoria), juros + IOF). Eixo parado e colunas que rolam para o lado; cada gráfico tem "Ver como tabela".
 - **Categorias:** favorecidos sem categoria (com busca e contador), regras por palavra-chave e categorias memorizadas.
 - **Dados:** backup JSON (exportar e importar), início do mês financeiro e apagar um extrato.
 

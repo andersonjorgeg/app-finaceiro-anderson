@@ -15,7 +15,7 @@ const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 const $ = (id) => document.getElementById(id);
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const aviso = (texto) => `<p class="aviso"><span aria-hidden="true">⚠</span> ${esc(texto)}</p>`;
-const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, catTx: {}, saldos: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
+const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, catTx: {}, catGraf: null, saldos: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
 let catDe = criarCategorizador();
 
 // Larguras via CSSOM (a CSP proíbe style="" no HTML).
@@ -156,12 +156,12 @@ function renderGraficos() {
   const rotulos = s.meses.map((m) => curto(m) + (st.parc.has(m) ? '*' : ''));
   const parcial = s.meses.map((m) => st.parc.has(m));
   const antes = box.offsetParent ? [...box.querySelectorAll('.rolagem')].map((r) => r.scrollLeft) : undefined; // aba escondida: posição não vale
-  const cartao = (titulo, series, { empilhado = false, descricao, extra = '', legenda = series }) => {
+  const cartao = (titulo, series, { descricao, extra = '', topo = '', legenda = series }) => {
     const i = Math.max(sel, 0);
     const dica = series.filter((x) => x.valores[i]).map((x) => `${x.nome} ${R(x.valores[i])}`).join(' · ') || 'Sem valores neste mês';
-    return `<section class="card"><h2>${titulo}</h2>
+    return `<section class="card"><h2>${titulo}</h2>${topo}
       <p class="legenda">${legenda.map((x) => `<span class="chave ${x.classe}"></span>${esc(x.nome)}`).join(' ')}</p>
-      ${graficoColunas({ rotulos, meses: s.meses, series, empilhado, sel, descricao, parcial })}
+      ${graficoColunas({ rotulos, meses: s.meses, series, sel, descricao, parcial })}
       <p class="dica" aria-live="polite"><b>${esc(rotMes(s.meses[i]))}:</b> ${esc(dica)}</p>${extra}</section>`;
   };
   const cartaoLinha = () => {
@@ -185,6 +185,11 @@ function renderGraficos() {
       ${faltam.length ? `<p class="nota">Sem saldo guardado de ${faltam.map((m) => abrev(m)).join(', ')}: importe esses extratos de novo para completar a linha.</p>` : ''}
       ${tabela(['Mês', 'Menor saldo', 'Saldo final'], linhas)}</section>`;
   };
+  if (!s.porCategoria.some((c) => c.nome === st.catGraf)) st.catGraf = s.porCategoria[0]?.nome;
+  const escolhida = s.porCategoria.find((c) => c.nome === st.catGraf);
+  const cartaoCategoria = () => !escolhida ? '' : cartao('Gasto por categoria', [{ nome: escolhida.nome, classe: 's1', valores: escolhida.valores }], {
+    topo: `<select id="graf-cat" aria-label="Categoria do gráfico">${s.porCategoria.map((c) => `<option${c.nome === st.catGraf ? ' selected' : ''}>${esc(c.nome)}</option>`).join('')}</select>`,
+    descricao: `Gasto de ${escolhida.nome} por mês`, extra: tabela(['Mês', escolhida.nome], lin(escolhida.valores)) });
   const lin = (...cols) => s.meses.map((m, i) => [rotMes(m), ...cols.map((c) => R(c[i]))]);
   box.innerHTML =
     cartao('Entradas e gastos', [{ nome: 'Entradas', classe: 's1', valores: s.entradas }, { nome: 'Gastos (com fatura)', classe: 's2', valores: s.gastos }],
@@ -192,13 +197,13 @@ function renderGraficos() {
     cartaoLinha() +
     cartao('Saldo do mês', [{ nome: 'Saldo', classe: 's1', classeNeg: 'negativo', valores: s.saldo }],
       { legenda: [{ nome: 'Sobrou', classe: 's1' }, { nome: 'Faltou', classe: 'negativo' }], descricao: 'Saldo (entradas menos saídas) por mês', extra: tabela(['Mês', 'Saldo'], lin(s.saldo)) }) +
-    cartao('Gastos por categoria', s.categorias,
-      { empilhado: true, descricao: 'Gastos por categoria, por mês', extra: tabela(['Mês', ...s.categorias.map((c) => c.nome)], s.meses.map((m, i) => [rotMes(m), ...s.categorias.map((c) => R(c.valores[i]))])) }) +
+    cartaoCategoria() +
     cartao('▲ Juros + IOF', [{ nome: 'Juros + IOF', classe: 'alerta', valores: s.jurosIof }],
       { descricao: 'Juros e IOF por mês', extra: tabela(['Mês', 'Juros + IOF'], lin(s.jurosIof)) }) +
     (s.meses.some((m) => st.parc.has(m)) ? '<p class="nota">* mês incompleto (mais claro): falta o extrato do mês vizinho. Arraste para o lado para ver os outros meses.</p>' : '');
   centrar(antes);
 }
+$('graficos').addEventListener('change', (e) => { if (e.target.id === 'graf-cat') { st.catGraf = e.target.value; renderGraficos(); } });
 $('graficos').addEventListener('click', (e) => {
   const svg = e.target.closest('svg.linha');
   if (!svg) return;

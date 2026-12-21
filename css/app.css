@@ -66,7 +66,7 @@ body { padding-bottom: 72px; }
 .neutro { --c: var(--neutro); } .neutro2 { --c: var(--neutro2); } .negativo { --c: var(--neg); } .alerta { --c: var(--crit); }
 .chave { background: var(--c, var(--s1)); }
 .graf { display: block; }
-.graf .b { fill: var(--c); } .graf .seg { stroke: var(--card); stroke-width: 2; }
+.graf .b { fill: var(--c); }
 .graf .grade { stroke: var(--linha); stroke-width: 1; } .graf .zero { stroke: var(--suave); stroke-width: 1; }
 .graf .eixo { fill: var(--suave); font: 11px system-ui, sans-serif; }
 .graf .sel { fill: var(--linha); opacity: .55; } .graf .hit { fill: transparent; cursor: pointer; }
@@ -140,3 +140,4 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .faixa-meses button small { opacity: .7; }
 .toast { flex-wrap: wrap; justify-content: flex-end; }
 .toast #toast-txt { flex: 1 1 100%; }
+#graf-cat { width: 100%; box-sizing: border-box; margin: 0 0 12px; }

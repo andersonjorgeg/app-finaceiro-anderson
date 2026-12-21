@@ -35,12 +35,11 @@ const curto = (v, estreito) => {
   return `${sinal}${k}${estreito ? 'k' : ' mil'}`;
 };
 
-// series: [{ nome, classe, valores, classeNeg? }]. empilhado: soma as séries (só valores >= 0).
+// series: [{ nome, classe, valores, classeNeg? }] (colunas lado a lado).
 // parcial: [bool por mês] (mês incompleto fica mais claro). O eixo de valores fica fixo e as colunas rolam para o lado.
-export function graficoColunas({ rotulos, meses, series, empilhado = false, sel = -1, descricao = '', parcial = [] }) {
+export function graficoColunas({ rotulos, meses, series, sel = -1, descricao = '', parcial = [] }) {
   const n = rotulos.length;
-  const totais = rotulos.map((_, i) => series.reduce((a, s) => a + Math.max(0, s.valores[i]), 0));
-  const todos = empilhado ? totais : series.flatMap((s) => s.valores);
+  const todos = series.flatMap((s) => s.valores);
   const { lo, hi, ticks } = escala(Math.min(...todos, 0), Math.max(...todos, 0));
   const y = (v) => MT + (H - MT - MB) * (1 - (v - lo) / (hi - lo));
   const banda = Math.min(90, Math.max(BANDA, 290 / n));
@@ -56,26 +55,12 @@ export function graficoColunas({ rotulos, meses, series, empilhado = false, sel 
     const x0 = banda * i;
     if (i === sel) svg += `<rect class="sel" x="${f(x0)}" y="${MT}" width="${f(banda)}" height="${H - MT - MB}"/>`;
     svg += `<g class="${parcial[i] ? 'parc' : ''}">`;
-    if (empilhado) {
-      const w = Math.min(banda * 0.6, 34), x = x0 + (banda - w) / 2;
-      let acima = 0;
-      const ativas = series.filter((s) => s.valores[i] > 0);
-      ativas.forEach((s, k) => {
-        const de = acima, ate = acima + s.valores[i];
-        acima = ate;
-        svg += k === ativas.length - 1
-          ? coluna(x, w, y(de), y(ate), `${s.classe} seg`)
-          : `<rect class="b seg ${s.classe}" x="${f(x)}" y="${f(y(ate))}" width="${f(w)}" height="${f(y(de) - y(ate))}"/>`;
-      });
-      if (totais[i] > 0) svg += `<text class="val" x="${f(x0 + banda / 2)}" y="${f(y(totais[i]) - 3)}" text-anchor="middle">${curto(totais[i], false)}</text>`;
-    } else {
-      const gw = Math.min(banda * 0.86, series.length * 24), bw = (gw - (series.length - 1) * 2) / series.length;
-      series.forEach((s, k) => {
-        const v = s.valores[i], x = x0 + (banda - gw) / 2 + k * (bw + 2);
-        svg += coluna(x, bw, y(0), y(v), v < 0 && s.classeNeg ? s.classeNeg : s.classe);
-        if (Math.abs(v) >= 100) svg += `<text class="val" x="${f(x + bw / 2)}" y="${f(v < 0 ? y(v) + 10 : y(v) - 3)}" text-anchor="middle">${curto(v, estreito)}</text>`;
-      });
-    }
+    const gw = Math.min(banda * 0.86, series.length * 24), bw = (gw - (series.length - 1) * 2) / series.length;
+    series.forEach((s, k) => {
+      const v = s.valores[i], x = x0 + (banda - gw) / 2 + k * (bw + 2);
+      svg += coluna(x, bw, y(0), y(v), v < 0 && s.classeNeg ? s.classeNeg : s.classe);
+      if (Math.abs(v) >= 100) svg += `<text class="val" x="${f(x + bw / 2)}" y="${f(v < 0 ? y(v) + 10 : y(v) - 3)}" text-anchor="middle">${curto(v, estreito)}</text>`;
+    });
     svg += '</g>';
     svg += `<text class="eixo${i === sel ? ' forte' : ''}" x="${f(x0 + banda / 2)}" y="${H - 6}" text-anchor="middle">${rotulos[i]}</text>`;
     svg += `<rect class="hit" data-mes="${meses[i]}" x="${f(x0)}" y="${MT}" width="${f(banda)}" height="${H - MT}"/>`; // alvo de toque maior que a coluna

@@ -53,14 +53,10 @@ export function serieMensal(txs, catDe, n = 12) {
   const meses = listaMeses(txs).slice(-n);
   const res = meses.map((m) => resumo(txs, m));
   const porMes = meses.map((m) => new Map(gastosPorCategoria(txs, m, catDe, true).map((c) => [c.categoria, c.total])));
-  const total = new Map();
-  porMes.forEach((m) => m.forEach((v, k) => total.set(k, (total.get(k) || 0) + v)));
-  const ordem = [...total].filter(([k]) => k !== SEM).sort((a, b) => b[1] - a[1]).map(([k]) => k);
-  const categorias = ordem.slice(0, 6).map((nome, i) => ({ nome, classe: `s${i + 1}`, valores: porMes.map((m) => m.get(nome) || 0) }));
-  const resto = ordem.slice(6);
-  if (resto.length) categorias.push({ nome: 'Outras', classe: 'neutro2', valores: porMes.map((m) => resto.reduce((a, k) => a + (m.get(k) || 0), 0)) });
-  if (total.has(SEM)) categorias.push({ nome: SEM, classe: 'neutro', valores: porMes.map((m) => m.get(SEM) || 0) });
-  return { meses, entradas: res.map((r) => r.entradas), gastos: res.map((r) => r.saidas), saldo: res.map((r) => r.saldo), jurosIof: res.map((r) => r.jurosIof), categorias };
+  const nomes = [...new Set(porMes.flatMap((m) => [...m.keys()]))];
+  const porCategoria = nomes.map((nome) => ({ nome, valores: porMes.map((m) => m.get(nome) || 0) }))
+    .sort((a, b) => b.valores.reduce((x, y) => x + y, 0) - a.valores.reduce((x, y) => x + y, 0));
+  return { meses, entradas: res.map((r) => r.entradas), gastos: res.map((r) => r.saidas), saldo: res.map((r) => r.saldo), jurosIof: res.map((r) => r.jurosIof), porCategoria };
 }
 
 // ---- Mês financeiro: começa no dia do salário e leva o nome do mês seguinte (salário de 30/01 abre "fevereiro") ----
