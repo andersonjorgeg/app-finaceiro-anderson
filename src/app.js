@@ -275,6 +275,7 @@ async function mudarUm(id, cat) {
   if (!t) return;
   const k = chaveFav(t), nome = (t.favorecido || t.descricao).slice(0, 26);
   const antesTx = st.catTx[id];
+  const iguais = st.txs.filter((x) => x.valor === t.valor && chaveFav(x) === k && x.valor < 0); // mesmo favorecido e mesmo valor
   st.catTx[id] = cat;
   await salvarCats();
   avisar(`Só este lançamento agora é ${cat}.`, () => { if (antesTx === undefined) delete st.catTx[id]; else st.catTx[id] = antesTx; return salvarCats(); }, {
@@ -286,29 +287,45 @@ async function mudarUm(id, cat) {
       await salvarCats();
       avisar(`Todos de ${nome} agora são ${cat}.`, () => { if (antesMemo === undefined) delete st.memo[k]; else st.memo[k] = antesMemo; st.catTx[id] = cat; return salvarCats(); });
     },
-  });
+  }, iguais.length > 1 ? {
+    rotulo: `Só os de ${R(-t.valor)}`,
+    fn: async () => {
+      const antes = iguais.map((x) => [x.id, st.catTx[x.id]]);
+      iguais.forEach((x) => { st.catTx[x.id] = cat; });
+      await salvarCats();
+      avisar(`${iguais.length} lançamentos de ${R(-t.valor)} em ${nome} agora são ${cat}.`, () => { antes.forEach(([i, v]) => { if (v === undefined) delete st.catTx[i]; else st.catTx[i] = v; }); return salvarCats(); });
+    },
+  } : null);
 }
 
 // Aviso com "Desfazer" (e, se houver, uma segunda ação) depois de trocar a categoria; some sozinho em 8 s.
-let acaoDesfazer = null, acaoExtra = null, tToast;
-function avisar(texto, desfazer, extra) {
-  acaoDesfazer = desfazer; acaoExtra = extra?.fn ?? null;
+let acaoDesfazer = null, acaoExtra = null, acaoExtra2 = null, tToast;
+function avisar(texto, desfazer, extra, extra2) {
+  acaoDesfazer = desfazer; acaoExtra = extra?.fn ?? null; acaoExtra2 = extra2?.fn ?? null;
+  $('toast-extra2').hidden = !extra2;
+  $('toast-extra2').textContent = extra2?.rotulo ?? '';
   $('toast-txt').textContent = texto;
   $('toast-extra').hidden = !extra;
   $('toast-extra').textContent = extra?.rotulo ?? '';
   $('toast').hidden = false;
   clearTimeout(tToast);
-  tToast = setTimeout(() => { $('toast').hidden = true; acaoDesfazer = acaoExtra = null; }, 8000);
+  tToast = setTimeout(() => { $('toast').hidden = true; acaoDesfazer = acaoExtra = acaoExtra2 = null; }, 8000);
 }
 $('toast-desfazer').addEventListener('click', async () => {
   const f = acaoDesfazer;
-  acaoDesfazer = acaoExtra = null;
+  acaoDesfazer = acaoExtra = acaoExtra2 = null;
+  $('toast').hidden = true;
+  if (f) await f();
+});
+$('toast-extra2').addEventListener('click', async () => {
+  const f = acaoExtra2;
+  acaoDesfazer = acaoExtra = acaoExtra2 = null;
   $('toast').hidden = true;
   if (f) await f();
 });
 $('toast-extra').addEventListener('click', async () => {
   const f = acaoExtra;
-  acaoDesfazer = acaoExtra = null;
+  acaoDesfazer = acaoExtra = acaoExtra2 = null;
   $('toast').hidden = true;
   if (f) await f();
 });
