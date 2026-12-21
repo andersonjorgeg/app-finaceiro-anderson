@@ -140,3 +140,9 @@ test('backup guarda e valida categorias por lançamento (fictício)', () => {
   assert.deepEqual(lerBackup(t).catTx, { x: 'Família' });
   assert.throws(() => lerBackup(exportar([], [], {}, undefined, undefined, { x: 3 })), /por lançamento inválidas/);
 });
+
+test('backup guarda e valida categorias criadas à mão (fictício)', () => {
+  const t = exportar([], [], {}, undefined, undefined, undefined, ['Pet']);
+  assert.deepEqual(lerBackup(t).extras, ['Pet']);
+  assert.throws(() => lerBackup(exportar([], [], {}, undefined, undefined, undefined, [3])), /criadas inválidas/);
+});

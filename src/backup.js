@@ -2,7 +2,7 @@
 const ISO = /^\d{4}-\d{2}-\d{2}$/;
 const str = (x) => typeof x === 'string';
 
-export const exportar = (transacoes, regras, memo, inicio, saldos, catTx) => JSON.stringify({ versao: 1, transacoes, regras, memo, inicio, saldos, catTx });
+export const exportar = (transacoes, regras, memo, inicio, saldos, catTx, extras) => JSON.stringify({ versao: 1, transacoes, regras, memo, inicio, saldos, catTx, extras });
 
 export function lerBackup(texto) {
   let d;
@@ -27,5 +27,6 @@ export function lerBackup(texto) {
   if (d.catTx !== undefined && !(d.catTx && typeof d.catTx === 'object' && Object.entries(d.catTx).every(([k, v]) => str(k) && str(v)))) {
     throw new Error('Backup com categorias por lançamento inválidas.');
   }
+  if (d.extras !== undefined && !(Array.isArray(d.extras) && d.extras.every(str))) throw new Error('Backup com categorias criadas inválidas.');
   return d;
 }

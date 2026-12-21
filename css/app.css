@@ -99,6 +99,7 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .mini.alerta .rotulo { color: var(--crit); font-weight: 700; }
 .pil { display: inline-block; margin-top: 6px; padding: 2px 8px; border-radius: 999px; font-size: .75rem; font-weight: 600; border: 1px solid var(--linha); }
 .pil small { font-weight: 400; color: var(--suave); }
+.pil.azul { color: var(--s1); } .pil.verm { color: var(--crit); }
 .pil.bom { color: var(--ok); } .pil.ruim { color: var(--crit); } .pil.igual { color: var(--suave); }
 .barras summary .pil { margin: 0 0 0 4px; padding: 0 6px; }
 #leg-cat { margin: -6px 0 12px; }
@@ -141,3 +142,4 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .toast { flex-wrap: wrap; justify-content: flex-end; }
 .toast #toast-txt { flex: 1 1 100%; }
 #graf-cat { width: 100%; box-sizing: border-box; margin: 0 0 12px; }
+.lin .pil { margin: 0; }

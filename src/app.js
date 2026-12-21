@@ -15,7 +15,7 @@ const dm = (iso) => `${iso.slice(8)}/${iso.slice(5, 7)}`;
 const $ = (id) => document.getElementById(id);
 const norm = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const aviso = (texto) => `<p class="aviso"><span aria-hidden="true">⚠</span> ${esc(texto)}</p>`;
-const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, catTx: {}, catGraf: null, saldos: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
+const st = { txs: [], mes: null, busca: '', filtro: '', aba: 'painel', regras: REGRAS_PADRAO.map((r) => [...r]), memo: {}, catTx: {}, extras: [], catGraf: null, saldos: {}, abertas: new Set(), mesCfg: structuredClone(D.MES_PADRAO), vis: [], parc: new Set() };
 let catDe = criarCategorizador();
 
 // Larguras via CSSOM (a CSP proíbe style="" no HTML).
@@ -113,7 +113,7 @@ function render() {
 
   const comp = D.comparacaoMensal(st.vis);
   const maxM = Math.max(...comp.flatMap((x) => [x.entradas, x.saidas]), 1);
-  $('meses').innerHTML = comp.map((x) => `<li><div class="lin"><span>${nomeMes(x.mes)}</span></div>
+  $('meses').innerHTML = comp.map((x) => `<li><div class="lin"><span>${nomeMes(x.mes)}</span>${x.saldo >= 0 ? `<span class="pil azul">▲ Sobrou ${R(x.saldo)}</span>` : `<span class="pil verm">▼ Faltou ${R(-x.saldo)}</span>`}</div>
     <div class="lin pequeno"><span>${R(x.entradas)}</span></div>${barra(x.entradas, maxM, 'c1')}
     <div class="lin pequeno"><span>${R(x.saidas)}</span></div>${barra(x.saidas, maxM, 'c2')}</li>`).join('');
 
@@ -223,7 +223,7 @@ $('graficos').addEventListener('click', (e) => {
 });
 
 // ---- Categorias ----
-const nomesCats = () => [...new Set([...st.regras.map((r) => r[1]), ...Object.values(st.memo)])].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+const nomesCats = () => [...new Set([...st.regras.map((r) => r[1]), ...Object.values(st.memo), ...Object.values(st.catTx), ...st.extras])].filter((n) => n !== SEM).sort((a, b) => a.localeCompare(b, 'pt-BR'));
 
 function renderCats() {
   const nomes = nomesCats();
@@ -238,6 +238,7 @@ function renderCats() {
     || (st.txs.length ? `<li class="nota">${q ? 'Nenhum favorecido com esse nome.' : 'Tudo categorizado.'}</li>` : '<li class="nota">Importe seu primeiro extrato para classificar os gastos. <label class="botao" for="arquivo">Importar extrato</label></li>');
   $('regras').innerHTML = st.regras.map(([kw, cat], i) => `<li class="tx2"><span class="desc"><b>${esc(kw)}</b><small>→ ${esc(cat)}</small></span>
     <button class="x" type="button" data-rm-regra="${i}" aria-label="Remover regra ${esc(kw)}">×</button></li>`).join('');
+  $('extras').innerHTML = st.extras.map((n, i) => `<li class="tx2"><span class="desc"><b>${esc(n)}</b></span><button class="x" type="button" data-rm-extra="${i}" aria-label="Remover categoria ${esc(n)}">×</button></li>`).join('') || '<li class="nota">Nenhuma criada à mão.</li>';
   const nTx = Object.keys(st.catTx).length;
   $('cat-tx-resumo').innerHTML = nTx ? `${nTx} lançamento${nTx === 1 ? '' : 's'} com categoria própria. <button class="botao sec" type="button" id="cat-tx-limpar">Voltar ao automático</button>` : '';
   $('memo').innerHTML = Object.entries(st.memo).map(([k, cat]) => `<li class="tx2"><span class="desc"><b>${esc(k)}</b><small>→ ${esc(cat)}</small></span>
@@ -248,7 +249,7 @@ function renderCats() {
 async function salvarCats() {
   catDe = criarCategorizador(st.regras, st.memo, st.catTx);
   render();
-  try { await gravarConfig('regras', st.regras); await gravarConfig('memo', st.memo); await gravarConfig('catTx', st.catTx); }
+  try { await gravarConfig('regras', st.regras); await gravarConfig('memo', st.memo); await gravarConfig('catTx', st.catTx); await gravarConfig('extras', st.extras); }
   catch { $('avisos').innerHTML = aviso('Não consegui salvar as categorias neste aparelho.'); }
 }
 
@@ -260,6 +261,7 @@ async function mudarCat(e) {
     cat = (prompt('Nome da nova categoria') || '').trim();
     if (!cat) { e.target.value = ''; return; }
   }
+  if (cat !== SEM && !nomesCats().includes(cat)) st.extras.push(cat); // fica na lista mesmo sem regra
   if (id) { await mudarUm(id, cat); return; }
   const antes = st.memo[chave];
   st.memo[chave] = cat;
@@ -334,6 +336,19 @@ $('cat-tx-resumo').addEventListener('click', async (e) => {
   await salvarCats();
 });
 $('busca-sem').addEventListener('input', renderCats);
+$('nova-cat').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const n = $('nova-cat-nome').value.trim();
+  if (n && n !== SEM && !nomesCats().includes(n)) st.extras.push(n);
+  e.target.reset();
+  await salvarCats();
+});
+$('extras').addEventListener('click', async (e) => {
+  const b = e.target.closest('[data-rm-extra]');
+  if (!b) return;
+  st.extras.splice(Number(b.dataset.rmExtra), 1);
+  await salvarCats();
+});
 $('nova-regra').addEventListener('submit', async (e) => {
   e.preventDefault();
   const kw = $('kw').value.trim();
@@ -385,7 +400,7 @@ $('mes-inicios').addEventListener('click', (e) => {
 
 $('exportar').addEventListener('click', () => {
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([exportar(st.txs, st.regras, st.memo, st.mesCfg, st.saldos, st.catTx)], { type: 'application/json' }));
+  a.href = URL.createObjectURL(new Blob([exportar(st.txs, st.regras, st.memo, st.mesCfg, st.saldos, st.catTx, st.extras)], { type: 'application/json' }));
   a.download = `backup-financeiro-${new Date().toISOString().slice(0, 10)}.json`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
@@ -402,6 +417,7 @@ $('backup-arq').addEventListener('change', async (e) => {
     const tem = new Set(st.regras.map((r) => r.join('\u0000')));
     st.regras = [...st.regras, ...d.regras.filter((r) => !tem.has(r.join('\u0000')))]; // junta, não apaga regras locais
     st.memo = { ...st.memo, ...renormalizarMemo(d.memo) }; // backup antigo: nomes passam pela regra nova
+    if (d.extras) { st.extras = [...new Set([...st.extras, ...d.extras])]; await gravarConfig('extras', st.extras); }
     if (d.catTx) { st.catTx = { ...st.catTx, ...d.catTx }; await gravarConfig('catTx', st.catTx); }
     if (d.saldos) { st.saldos = { ...st.saldos, ...d.saldos }; await gravarConfig('saldos', st.saldos); }
     if (d.inicio) { st.mesCfg = d.inicio; await gravarConfig('mes', st.mesCfg); }
@@ -475,6 +491,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     st.regras = (await lerConfig('regras')) ?? st.regras;
     st.saldos = (await lerConfig('saldos')) ?? {};
     st.catTx = (await lerConfig('catTx')) ?? {};
+    st.extras = (await lerConfig('extras')) ?? [];
     const memoSalvo = (await lerConfig('memo')) ?? {};
     st.memo = renormalizarMemo(memoSalvo); // nomes antigos passam pela regra nova de agrupamento
     const vistos = (await lerConfig('padraoVistos')) ?? [];
