@@ -59,7 +59,11 @@ const assert = require('assert');
 
   // mandar um lançamento para o mês seguinte e voltar
   const mes0 = await p.inputValue('#mes');
-  await p.locator('#categorias details[data-cat="Família"] .mover').first().dispatchEvent('click');
+  const mv = p.locator('#categorias details[data-cat="Família"] .mover').first();
+  await mv.scrollIntoViewIfNeeded();
+  const cx = await mv.evaluate((el) => { const r = el.getBoundingClientRect(); const t = document.elementFromPoint(r.x + 10, r.y + r.height / 2); return t === el; });
+  assert(cx, 'o seletor de categoria não pode cobrir o link de mês');
+  await mv.dispatchEvent('click');
   await p.waitForFunction((m) => document.querySelector('#mes').value !== m || document.querySelector('#toast-txt').textContent.startsWith('Agora conta em'), mes0);
   assert((await p.textContent('#toast-txt')).startsWith('Agora conta em'), 'lançamento movido de mês');
   await p.click('#toast-desfazer');
