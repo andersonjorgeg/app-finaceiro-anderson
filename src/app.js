@@ -107,7 +107,8 @@ function render() {
     <ul class="itens">${gastos.filter((t) => (D.ehFatura(t) ? D.CARTAO : catDe(t)) === c.categoria).map((t) => D.ehFatura(t)
       ? `<li class="tx2"><span class="desc"><b>Pagamento da fatura</b><small>${dm(t.data)} · ${R(-t.valor)}</small></span></li>`
       : `<li class="tx2"><span class="desc"><b>${esc(t.favorecido || t.descricao)}</b><small>${dm(t.data)} · ${R(-t.valor)} · <u>${esc(c.categoria)} ▾</u>${st.catTx[t.id] ? ' · só este' : ''}</small></span>
-      <select data-id="${esc(t.id)}" aria-label="Categoria deste lançamento de ${esc(t.favorecido || t.descricao)}">${opcoesCat(c.categoria)}</select></li>`).join('')}</ul>
+      <select data-id="${esc(t.id)}" aria-label="Categoria deste lançamento de ${esc(t.favorecido || t.descricao)}">${opcoesCat(c.categoria)}</select>
+      <button class="mover" type="button" data-mover="${esc(t.id)}">${t.mes === t.base ? `Contar em ${nomeMes(D.proximoMes(t.mes))}` : `Voltar para ${nomeMes(t.base)}`}</button></li>`).join('')}</ul>
     <p class="nota">${c.categoria === D.CARTAO ? 'É o valor pago da fatura. As compras do cartão não aparecem no extrato da conta.' : 'Toque num lançamento para mudar a categoria só dele. Depois você pode aplicar a todos do mesmo nome.'}</p></details></li>`).join('');
   $('leg-cat').textContent = [catsAnt && '▲▼ vs mês anterior', medias.size && 'tracejado = média dos últimos meses', 'barra cheia = todos os gastos do mês', 'toque para abrir'].filter(Boolean).join(' · ');
 
@@ -331,6 +332,15 @@ $('toast-extra').addEventListener('click', async () => {
 });
 document.addEventListener('click', (e) => { const li = e.target.closest('#lista .tx, #maiores .tx'); if (li) li.classList.toggle('aberta'); });
 $('cats').addEventListener('change', mudarCat);
+$('categorias').addEventListener('click', (e) => {
+  const id = e.target.closest('[data-mover]')?.dataset.mover;
+  const t = id && st.vis.find((x) => x.id === id);
+  if (!t) return;
+  const antes = st.mesCfg.movidos[id];
+  if (t.mes === t.base) st.mesCfg.movidos[id] = D.proximoMes(t.base); else delete st.mesCfg.movidos[id];
+  const desfazer = () => { if (antes === undefined) delete st.mesCfg.movidos[id]; else st.mesCfg.movidos[id] = antes; return salvarMes(); };
+  salvarMes().then(() => avisar(st.mesCfg.movidos[id] ? `Agora conta em ${nomeMes(st.mesCfg.movidos[id])}.` : `Voltou para ${nomeMes(t.base)}.`, desfazer));
+});
 $('categorias').addEventListener('change', mudarCat);
 $('categorias').addEventListener('click', (e) => {
   const sm = e.target.closest('summary');
@@ -437,7 +447,7 @@ $('backup-arq').addEventListener('change', async (e) => {
     if (d.extras) { st.extras = [...new Set([...st.extras, ...d.extras])]; await gravarConfig('extras', st.extras); }
     if (d.catTx) { st.catTx = { ...st.catTx, ...d.catTx }; await gravarConfig('catTx', st.catTx); }
     if (d.saldos) { st.saldos = { ...st.saldos, ...d.saldos }; await gravarConfig('saldos', st.saldos); }
-    if (d.inicio) { st.mesCfg = d.inicio; await gravarConfig('mes', st.mesCfg); }
+    if (d.inicio) { st.mesCfg = { ...D.MES_PADRAO, ...d.inicio, ajustes: { ...d.inicio.ajustes }, movidos: { ...d.inicio.movidos } }; await gravarConfig('mes', st.mesCfg); }
     catDe = criarCategorizador(st.regras, st.memo, st.catTx);
     await gravar(d.transacoes);
     await gravarConfig('regras', st.regras);
@@ -518,7 +528,7 @@ if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catc
     if (JSON.stringify(p.vistos) !== JSON.stringify(vistos)) await gravarConfig('padraoVistos', p.vistos);
     if (JSON.stringify(st.memo) !== JSON.stringify(memoSalvo)) await gravarConfig('memo', st.memo);
     const m = await lerConfig('mes');
-    if (m) st.mesCfg = { ...D.MES_PADRAO, ...m, ajustes: { ...m.ajustes } };
+    if (m) st.mesCfg = { ...D.MES_PADRAO, ...m, ajustes: { ...m.ajustes }, movidos: { ...m.movidos } };
     catDe = criarCategorizador(st.regras, st.memo, st.catTx);
   } catch { $('avisos').innerHTML = aviso('Não consegui abrir o armazenamento do aparelho.'); }
   render();

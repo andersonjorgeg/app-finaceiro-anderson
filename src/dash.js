@@ -61,7 +61,7 @@ export function serieMensal(txs, catDe, n = 12) {
 
 // ---- Mês financeiro: começa no dia do salário e leva o nome do mês seguinte (salário de 30/01 abre "fevereiro") ----
 // faturaDia: dia em que a fatura do cartão fecha (0 = desligado). Pagamento de fatura até esse dia conta no mês; depois, no mês seguinte.
-export const MES_PADRAO = { ativo: true, reserva: 30, faturaDia: 9, ajustes: {} };
+export const MES_PADRAO = { ativo: true, reserva: 30, faturaDia: 9, ajustes: {}, movidos: {} };
 const pad = (n) => String(n).padStart(2, '0');
 const ultimoDia = (ym) => new Date(+ym.slice(0, 4), +ym.slice(5, 7), 0).getDate();
 export const proximoMes = (ym) => (ym.slice(5) === '12' ? `${+ym.slice(0, 4) + 1}-01` : `${ym.slice(0, 5)}${pad(+ym.slice(5) + 1)}`);
@@ -83,8 +83,8 @@ export function atribuirMes(txs, cfg = MES_PADRAO) {
   const ini = (ym) => { if (!inicios.has(ym)) inicios.set(ym, inicioDoMes(txs, ym, cfg).data); return inicios.get(ym); };
   return txs.map((t) => {
     const ym = t.data.slice(0, 7);
-    if (cfg.faturaDia && ehFatura(t)) return { ...t, mes: +t.data.slice(8) <= cfg.faturaDia ? ym : proximoMes(ym) };
-    return { ...t, mes: cfg.ativo && t.data >= ini(ym) ? proximoMes(ym) : ym };
+    const base = cfg.faturaDia && ehFatura(t) ? (+t.data.slice(8) <= cfg.faturaDia ? ym : proximoMes(ym)) : (cfg.ativo && t.data >= ini(ym) ? proximoMes(ym) : ym);
+    return { ...t, base, mes: cfg.movidos?.[t.id] ?? base }; // movidos: lançamentos que o usuário mandou para outro mês
   });
 }
 

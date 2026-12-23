@@ -143,3 +143,4 @@ details { margin-top: 8px; font-size: .85rem; } summary { cursor: pointer; color
 .toast #toast-txt { flex: 1 1 100%; }
 #graf-cat { width: 100%; box-sizing: border-box; margin: 0 0 12px; }
 .lin .pil { margin: 0; }
+.mover { grid-column: 1 / -1; justify-self: start; font: inherit; font-size: .8rem; color: var(--s1); background: none; border: 0; padding: 2px 0; text-decoration: underline; cursor: pointer; }

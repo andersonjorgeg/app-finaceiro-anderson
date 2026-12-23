@@ -17,7 +17,8 @@ export function lerBackup(texto) {
   const i = d.inicio;
   if (i !== undefined && !(typeof i.ativo === 'boolean' && Number.isInteger(i.reserva) && i.reserva >= 25 && i.reserva <= 31
     && (i.faturaDia === undefined || (Number.isInteger(i.faturaDia) && i.faturaDia >= 0 && i.faturaDia <= 28))
-    && i.ajustes && typeof i.ajustes === 'object' && Object.values(i.ajustes).every((v) => str(v) && ISO.test(v)))) {
+    && i.ajustes && typeof i.ajustes === 'object' && Object.values(i.ajustes).every((v) => str(v) && ISO.test(v))
+    && (i.movidos === undefined || (i.movidos && typeof i.movidos === 'object' && Object.entries(i.movidos).every(([k, v]) => str(k) && str(v) && /^\d{4}-\d{2}$/.test(v)))))) {
     throw new Error('Backup com início de mês inválido.');
   }
   const sd = d.saldos;

@@ -105,3 +105,12 @@ test('backup valida o dia de fechamento da fatura', () => {
   assert.equal(lerBackup(exportar(jan, [], {}, { ativo: true, reserva: 30, faturaDia: 9, ajustes: {} })).inicio.faturaDia, 9);
   assert.throws(() => lerBackup(exportar(jan, [], {}, { ativo: true, reserva: 30, faturaDia: 40, ajustes: {} })), /início de mês inválido/);
 });
+
+test('lançamento movido vai para o mês escolhido e guarda o mês de origem (fictício)', () => {
+  const txs = [{ id: 'a', data: '2026-04-22', valor: -19078, tipo: 'X', descricao: 'LUZ', favorecido: 'LUZ' }];
+  const [n] = D.atribuirMes(txs, { ...D.MES_PADRAO });
+  assert.equal(n.mes, n.base);
+  const [m] = D.atribuirMes(txs, { ...D.MES_PADRAO, movidos: { a: '2026-06' } });
+  assert.equal(m.mes, '2026-06');
+  assert.equal(m.base, n.base);
+});

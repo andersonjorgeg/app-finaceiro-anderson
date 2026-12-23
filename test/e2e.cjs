@@ -57,6 +57,13 @@ const assert = require('assert');
   await p.click('#toast-desfazer');
   await p.waitForFunction(() => document.querySelector('#categorias details[data-cat="Família"] li:has(b)') !== null);
 
+  // mandar um lançamento para o mês seguinte e voltar
+  const mes0 = await p.inputValue('#mes');
+  await p.locator('#categorias details[data-cat="Família"] .mover').first().dispatchEvent('click');
+  await p.waitForFunction((m) => document.querySelector('#mes').value !== m || document.querySelector('#toast-txt').textContent.startsWith('Agora conta em'), mes0);
+  assert((await p.textContent('#toast-txt')).startsWith('Agora conta em'), 'lançamento movido de mês');
+  await p.click('#toast-desfazer');
+
   // exportar
   await p.click('.abas [data-aba=dados]');
   const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#exportar')]);
